@@ -535,7 +535,7 @@
     "microsoftShared": {
       "add": "Ajouter une boîte aux lettres partagée Microsoft 365",
       "address": "Adresse de la boîte aux lettres partagée",
-      "addressHint": "Utilisez le nom d’utilisateur principal (UPN) Microsoft de la boîte s’il diffère de son adresse.",
+      "addressHint": "Saisissez l’adresse e-mail principale de la boîte partagée.",
       "loginHint": "Votre adresse de connexion Microsoft 365"
     },
     "imap": "Autre (IMAP)",

@@ -563,7 +563,7 @@
     "microsoftShared": {
       "add": "Přidat sdílenou schránku Microsoftu 365",
       "address": "Adresa sdílené schránky",
-      "addressHint": "Pokud se hlavní název uživatele Microsoftu (UPN) schránky liší od její adresy, použijte ho.",
+      "addressHint": "Zadejte hlavní e-mailovou adresu sdílené schránky.",
       "loginHint": "Vaše přihlašovací adresa pro Microsoft 365"
     },
     "imap": "Jiný (IMAP)",

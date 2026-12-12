@@ -509,7 +509,7 @@
     "microsoftShared": {
       "add": "Freigegebenes Microsoft-365-Postfach hinzufügen",
       "address": "Adresse des freigegebenen Postfachs",
-      "addressHint": "Falls der Microsoft-Benutzerprinzipalname von der Adresse abweicht, gib ihn hier ein.",
+      "addressHint": "Gib die primäre E-Mail-Adresse des freigegebenen Postfachs ein.",
       "loginHint": "Deine Microsoft-365-Anmeldeadresse"
     },
     "imap": "Andere (IMAP)",

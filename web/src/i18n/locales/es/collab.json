@@ -541,7 +541,7 @@
     "microsoftShared": {
       "add": "Añadir un buzón compartido de Microsoft 365",
       "address": "Dirección del buzón compartido",
-      "addressHint": "Si el nombre principal de usuario (UPN) de Microsoft del buzón difiere de su dirección, usa el UPN.",
+      "addressHint": "Escribe la dirección de correo principal del buzón compartido.",
       "loginHint": "Tu dirección de inicio de sesión de Microsoft 365"
     },
     "imap": "Otro (IMAP)",

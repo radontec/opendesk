@@ -488,7 +488,7 @@
     "microsoftShared": {
       "add": "添加 Microsoft 365 共享邮箱",
       "address": "共享邮箱地址",
-      "addressHint": "如果邮箱的 Microsoft 用户主体名称（UPN）与邮箱地址不同，请使用 UPN。",
+      "addressHint": "请输入共享邮箱的主电子邮件地址。",
       "loginHint": "你的 Microsoft 365 登录地址"
     },
     "imap": "其他（IMAP）",
