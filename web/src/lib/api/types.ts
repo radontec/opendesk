@@ -19,9 +19,12 @@ export type User = {
   totp_enabled: boolean;
   /** The clock for times in the app and notification emails; "auto" follows the browser's locale in the app and 24-hour in emails. */
   time_format: TimeFormat;
+  /** The inbox on a wide screen: the list beside a preview of the focused ticket, or the list alone. */
+  inbox_layout: InboxLayout;
   created_at: string;
 };
 export type TimeFormat = "auto" | "12h" | "24h";
+export type InboxLayout = "split" | "list";
 export type UserRef = { id: string; name: string; email: string; avatar_url: string | null };
 
 /** POST /v1/signature-images: a stored signature picture, a PNG of at most 600 px on its longer side. */
@@ -1164,6 +1167,7 @@ export type ApiKey = {
   name: string;
   prefix: string;
   scopes: string[];
+  mail_account_ids?: string[];
   last_used_at: string | null;
   expires_at: string | null;
   created_at: string;
@@ -1662,7 +1666,7 @@ export type AuditLog = {
   ip: string;
   created_at: string;
 };
-export type NotificationType = "assigned" | "new_ticket" | "mentioned" | "customer_replied" | "thread_replied" | "sla_breached" | "scheduled_reply_failed" | "ai_handoff" | "ai_cap_reached" | "ai_balance_low" | "ai_balance_out" | "auto_recharge_failed" | "ai_key_failed" | "team_joined" | "import_finished" | "support_channel_unhealthy" | "collab_assigned" | "collab_mention" | "wiki_mention" | "wiki_comment" | "wiki_reminder";
+export type NotificationType = "assigned" | "new_ticket" | "mentioned" | "customer_replied" | "thread_replied" | "sla_breached" | "scheduled_reply_failed" | "reply_not_delivered" | "ai_handoff" | "ai_cap_reached" | "ai_balance_low" | "ai_balance_out" | "auto_recharge_failed" | "ai_key_failed" | "team_joined" | "import_finished" | "support_channel_unhealthy" | "collab_assigned" | "collab_mention" | "wiki_mention" | "wiki_comment" | "wiki_reminder";
 /** `ai_cap_reached`: data `{cap_usd}`, ticket null; the widget agent reached `widget_monthly_cap_usd` (once a month, owners and admins).
  * `ai_balance_low` / `ai_balance_out`: data `{remaining_usd}` (US dollars); `auto_recharge_failed`: data `{reason: AutoRechargeFailure}` (billing, owners and admins, ticket null).
  * `ai_key_failed`: data `{provider: AIKeyKind, reason: "rejected" | "no_funds"}`; the workspace's own AI key failed (at most hourly, owners and admins, ticket null).
@@ -3312,6 +3316,8 @@ export type MailAccount = {
   handling_enabled: boolean;
   /** Reply answers everyone on the message by default, for everyone answering from this account. */
   reply_all: boolean;
+  /** The folder the message an answer replies to moves to from the inbox once the answer is sent; null when off. Older servers omit it. */
+  file_answered_folder_id?: string | null;
   /** IMAP accounts, can_manage only. */
   imap?: MailImapSettings;
   created_at: string;
