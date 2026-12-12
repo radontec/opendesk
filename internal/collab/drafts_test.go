@@ -382,10 +382,15 @@ func TestGmailDraftMadeInGmail(t *testing.T) {
 }
 
 func TestGraphDrafts(t *testing.T) {
+	t.Run("personal", func(t *testing.T) { testGraphDrafts(t, false) })
+	t.Run("shared", func(t *testing.T) { testGraphDrafts(t, true) })
+}
+
+func testGraphDrafts(t *testing.T, shared bool) {
 	w := newWorld(t)
 	g := newFakeGraph(t)
 	w.s.graphBase = g.srv.URL
-	a := w.account(w.agent, ProviderMicrosoft, VisibilityPrivate, Audience{})
+	a := g.account(w, shared, VisibilityPrivate, Audience{})
 	g.add("g1", "c1", "f-inbox", false, testMail{from: "frank@example.com", to: a.Email, subject: "Order", msgID: "o1@example.com",
 		inReplyTo: "prior@example.com", body: "Where?"})
 	if err := w.s.syncAccount(w.ctx, a.ID); err != nil {
@@ -400,7 +405,8 @@ func TestGraphDrafts(t *testing.T) {
 	if st != 200 || d.ThreadID != g1.ThreadID || !slices.Contains(d.FolderIDs, w.folderByRemote(a, "f-drafts").ID) || len(d.Bcc) != 1 {
 		t.Fatalf("create: %d %+v", st, d)
 	}
-	if len(g.drafts) != 1 || !strings.Contains(g.drafts[0], "In-Reply-To: <o1@example.com>") || !strings.Contains(g.drafts[0], "Bcc: <boss@example.com>") {
+	if len(g.drafts) != 1 || !strings.Contains(g.drafts[0], "In-Reply-To: <o1@example.com>") || !strings.Contains(g.drafts[0], "Bcc: <boss@example.com>") ||
+		!strings.Contains(g.drafts[0], `From: "Box" <`+a.Email+">") {
 		t.Fatalf("draft at Microsoft: %v", g.drafts)
 	}
 	parsed, err := email.ParseMail([]byte(g.drafts[0]))
