@@ -564,20 +564,33 @@ A failed upload leaves the previous draft available.
   this check unchanged. Clients omitting the parameters keep the original behavior.
 - The web composer saves a draft about two seconds after typing stops and when it closes, and
   sends the draft when there is one. A draft that composer saved already holding what it shows (no
-  change and no file added since) is not saved again on Send: it is held, or sent with no body, as
-  saved, so a large file is not uploaded to the provider twice.
+  change and no file added since), or a save under way of exactly what it shows, is not saved
+  again on Send: it is held, or sent with no body, as saved, so a large file is not uploaded to the
+  provider twice.
 - A new reply in the web composer starts with an editable quote of the answered message's text
   and visible headers under the signature. The composer saves and sends the quote as edited.
   A new incoming message while writing leaves the draft's original reply target intact.
 - Undo send: with the workspace's `undo_send_seconds` (contracts/api.md, the window ticket email
-  replies use; 0 turns it off), Send saves the draft and the web app holds it that long before
-  `POST /v1/collab/drafts/{id}/send` with no body, so the draft goes as saved; Undo and Send now
-  meanwhile. The hold is the client's alone: nothing reaches the provider meanwhile, and the API
-  never delays. The composer is read-only while that save runs. Undo leaves it a draft and opens
-  it again where it was written. An AI draft sent from the list waits the same window, and its
-  Undo opens the conversation with the draft. The hold lives outside the composer: closing the conversation keeps the countdown;
-  leaving the page, switching account or workspace, or signing out sends it at once. A held send
-  carries both checks above. A stale or missing draft never falls back to an immediate send.
+  replies use; 0 turns it off), Send hands the message to the web app's outbox and the composer
+  closes at once. The outbox saves the draft in the background ("Saving, then sending…", with
+  Undo), then holds it that long before `POST /v1/collab/drafts/{id}/send` with no body, so the
+  draft goes as saved; Undo and Send now meanwhile. With no window it is sent straight away in the
+  background, as the composer would. The hold is the client's alone: nothing reaches the provider
+  meanwhile, and the API never delays. Undo leaves it a draft and opens it again where it was
+  written; Undo while it saves opens it once the save settles. An AI draft sent from the list waits
+  the same window, and its Undo opens the conversation with the draft. The outbox lives outside the
+  composer: closing the conversation keeps it going; leaving the page, switching account or
+  workspace, or signing out sends held mail at once (mail still being saved goes as soon as it is),
+  and leaving while a send is still being saved, or failed and is saved nowhere, asks first. The
+  save and the send go as the account and in the workspace the mail was written in. The background save and the send carry both checks above (`draft_version` and
+  `reply_after`). A stale or missing draft never falls back to a new draft or an immediate send:
+  it stays on screen with Open draft, which opens what was written with the change shown. Send is
+  off while the composer already shows a changed draft or a newer reply. Any other failed save
+  sends plain Send straight away, as without a window; Send and snooze never skips the window. A
+  send that fails stays on screen with Retry and Open draft until it is dealt with. Every try of a
+  send carries one `Idempotency-Key`, renewed only after a refusal (`4xx`), so a send whose answer
+  was lost is answered again on Retry and never goes twice. What was never saved opens again as it
+  was written, files included: a reply in its conversation, anything else in the floating composer.
 - The composer puts the account's signature in as one block, `<div class="od-signature">` around
   `signature_html` exactly as stored: drawn as designed (tables, inline styles, sized images), never
   edited inline, removed whole, and swapped for the new account's when From changes. The stored email
@@ -1637,6 +1650,20 @@ interface MailRecipient {
   `postmaster`). Another account's address on a conversation is a person to write to.
 - The web composer lists the conversation's people first, then these, then the workspace's
   contacts, each address once.
+- In the web composer an address turns back into text to be fixed in its place. Send always takes the
+  address as fixed, and while To, Cc or Bcc holds text that is not an address it says so and sends nothing.
+- **Removing one** (a misspelled address once sent, for example): `PUT /v1/collab/recipients/hidden/{email}`
+  leaves it out of the caller's own suggestions, for every account they see; `DELETE` suggests it again.
+  Both answer `204`, hiding one already hidden too. Nobody else's suggestions change, nor the mail or
+  anything at the provider, and sending to it again does not bring it back. At most 1,000 per member
+  (`422 validation_failed` past that). In the web composer each suggestion from Sent has a remove
+  button (shown on hover and on the active row; Shift+Delete on the active row), with Undo.
+
+The web composer's addresses are chips. A chip turns back into text in its place to fix it: click it,
+or Enter or F2 on it (the arrow keys move between the chips and the field), or Backspace in the empty
+field for the last one. Enter, Tab, `,`, `;` or leaving it puts the fixed address in its place (an
+emptied one is removed); Escape puts the original back; an invalid one stays open with the error.
+Delete or Backspace on a chip, or its `×`, removes it.
 
 ## Endpoints
 
@@ -1676,6 +1703,7 @@ account or conversation; "act": sees it and is agent or above; "manage": "Who se
 | GET | `/v1/collab/threads/{id}` | see | `MailThreadDetail` |
 | GET | `/v1/collab/person` | member | `?email=&exclude=&limit=` → `MailPerson` ("People"); `422 validation_failed` for an address that is not one |
 | GET | `/v1/collab/recipients` | member | `?q=&limit=` → `{data: MailRecipient[]}` ("Recipient suggestions") |
+| PUT, DELETE | `/v1/collab/recipients/hidden/{email}` | member | → `204`: leave the address out of the caller's own suggestions, or suggest it again ("Recipient suggestions"); `422 validation_failed` for an address that is not one, or past 1,000 hidden |
 | POST | `/v1/collab/threads/actions` | act | `{thread_ids: string[1..100], action, folder_id?, category?, until?}` → `{threads: MailThread[]}`. `done`, `needs_action` and `snooze` are available only for a shared account with handling enabled and do not create a provider job; `snooze` needs `until` in the future ("Snooze"). Threads the caller cannot act on are `404` (all or nothing). `categorize` needs a `category` every one of their accounts has (`422 validation_failed`) |
 | GET | `/v1/collab/categories` | member | `MailCategorySettings` ("Categories") |
 | PUT | `/v1/collab/categories/workspace` | admin | `{enabled, categories?, locked?}` → `MailCategorySettings`. Categories: 2..10, `primary` first, keys and names once each (`422 validation_failed`); names through `internal/displayname`. Each account sorts again only what the change can affect ("What a change sorts again") |
@@ -1982,6 +2010,8 @@ in-app and push like other notifications, emailed by the member's notification p
   (`migrations/000636_collab.up.sql`), `collab_identities` (`migrations/000654_collab_identities.up.sql`,
   with `collab_threads.addresses`: every address on its messages, lower case, newest first, at most 100,
   and `collab_messages.delivered_to`). Everything is the workspace's and is deleted with it.
+- `collab_hidden_recipients` (`migrations/000817_collab_hidden_recipients.up.sql`): the addresses each
+  member removed from their own recipient suggestions, lower case; deleted with the workspace or the user.
 - `collab_history` (one row per account: the latest history import, its scope, place and counts;
   `migrations/000662_collab_history.up.sql`, with `collab_messages.size`, the generated
   `collab_messages.search`, `collab_accounts.stored_bytes` and `subscriptions.collab_storage_override`).

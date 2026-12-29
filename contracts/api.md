@@ -1783,8 +1783,19 @@ at (`mailbox_id`).
   and whose conversations it threads into. The message keeps `From` as its `from_email`, `from_name`
   and author contact, and is handled as mail from a workspace address; on an existing ticket it runs
   no `customer_replied` automations, and a ticket whose contact is a workspace address moves to its
-  customer (next). Mail that failed sender authentication, or names no such address, keeps `From` as
-  the customer.
+  customer (next). A website form that sends From a workspace address (exactly; not merely at
+  its domain) and names no such address in `To` or `Cc` is about the visitor in its `Reply-To`, who is
+  its customer the same way; the message is otherwise handled as above (it keeps `From` and
+  `reply_to`, and nothing automatic answers it). Teammates write from the same addresses with a
+  `Reply-To` of their own, so the message has to show it is a form's: its `X-Mailer` is what websites
+  send with (PHPMailer, WP Mail SMTP, Postman SMTP, Drupal, Nodemailer, PHP), it has no `In-Reply-To`
+  or `References`, and it has the `Reply-To` address written in its text, as a form reports what the
+  visitor entered. That address has to be one a trusted form could name ("Contact forms" below), not
+  at the registrable domain of a workspace address (a public email provider's excepted) and not a
+  member's sign-in address. A ticket number in its subject joins only the visitor's own ticket, and
+  mail for a blocked visitor is ignored as if they wrote it (`blocked_contact`). No DMARC result is
+  needed, as for `To` and `Cc`. Mail that failed sender authentication, or names nobody, keeps `From`
+  as the customer.
 - **A workspace address answered.** When an email ticket's contact is a workspace address (its
   mailbox addresses, connected accounts and aliases, or the forwarding domain) and someone outside
   answers who is not new to the conversation (below: the contact or the team wrote to or copied
