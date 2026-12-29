@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, CircleCheck, CircleDot, ClipboardCopy, Signal, Copy, GitMerge, History, MoreHorizontal, PanelRight, Printer, RotateCcw, ShieldAlert, ShieldCheck, Trash2, UserRound, Users, X, MessageSquare, MessagesSquare, StickyNote } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ChevronDown, ChevronUp, CircleCheck, CircleDot, ClipboardCopy, Signal, Copy, Filter, GitMerge, History, MoreHorizontal, PanelRight, Printer, RotateCcw, ShieldAlert, ShieldCheck, Trash2, UserRound, Users, X, MessageSquare, MessagesSquare, StickyNote } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { tone } from "@/lib/tones";
@@ -55,6 +56,7 @@ import { readPanel, savePanel } from "./panel";
 import { useVisitorPresence, VisitorPresenceBar } from "./VisitorPresence";
 import { useChatVerification } from "@/components/contacts/VerificationBadge";
 import { AIWorkingLine } from "../AIWorking";
+import { ticketSender } from "@/components/settings2/automation";
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
@@ -69,6 +71,7 @@ function SubjectEditor({ value, onSave, disabled }: { value: string; onSave: (v:
         className={cn("min-w-0 truncate text-[14px] font-semibold tracking-[-0.01em]", !disabled && "-mx-1 cursor-text rounded-sm px-1 transition-colors hover:bg-hover")}
         onClick={() => !disabled && setEditing(true)}
         title={disabled ? value : t("detail.editSubject")}
+        dir="auto"
         data-ph-mask
       >
         {value || t("row.noSubject")}
@@ -93,6 +96,7 @@ function SubjectEditor({ value, onSave, disabled }: { value: string; onSave: (v:
           setEditing(false);
         }
       }}
+      dir="auto"
       aria-label={t("detail.subject")}
       className="-mx-1 h-7 min-w-0 flex-1 rounded-sm border border-line bg-surface px-1 text-[14px] font-semibold tracking-[-0.01em] outline-none focus:border-fg-4 focus:shadow-[0_0_0_3px_var(--focus)]"
     />
@@ -124,6 +128,9 @@ export default function TicketDetail({
   const role = useRole();
   const canEdit = atLeast(role, "agent");
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  // Admins start an automation for mail from this ticket's sender; tickets without an address (most calls and chats) offer none.
+  const sender = atLeast(role, "admin") && messages.data ? ticketSender(messages.data, ticket.data?.contact?.email) : "";
   const threadActions = useMemo(
     () =>
       canEdit
@@ -362,7 +369,7 @@ export default function TicketDetail({
             <Button variant="ghost" size="sm" square aria-label={indicatorText("tickets.nextTicket")} disabled={!onNext} onClick={onNext} icon={<ChevronDown className="size-4" />} />
           </Tooltip>
           {position && (
-            <span className="mono ml-1 hidden text-[11px] text-fg-4 tabular-nums sm:inline">
+            <span className="mono ms-1 hidden text-[11px] text-fg-4 tabular-nums sm:inline">
               {position.index} / {position.total}
             </span>
           )}
@@ -468,6 +475,11 @@ export default function TicketDetail({
                 {canEdit && (
                   <>
                     <MenuSeparator />
+                    {sender && (
+                      <MenuItem icon={<Filter />} onSelect={() => void navigate({ to: "/settings/automations/$automationId", params: { automationId: "new" }, search: { from: sender, subject: t.subject || undefined } })}>
+                        {tr("detail.filterLikeThis")}
+                      </MenuItem>
+                    )}
                     <MenuItem icon={t.spam ? <ShieldCheck /> : <ShieldAlert />} onSelect={spam}>
                       {t.spam ? tr("detail.notSpam") : tr("detail.markSpam")}
                     </MenuItem>
@@ -481,7 +493,7 @@ export default function TicketDetail({
           </div>
         )}
         <Tooltip content={panel ? tr("detail.hideDetails") : tr("detail.showDetails")} shortcut="ticket.panel">
-          <Button variant="ghost" size="sm" square aria-label={indicatorText("tickets.toggleDetails")} aria-pressed={panel} onClick={togglePanel} icon={<PanelRight className="size-4" />} className={cn("hidden lg:inline-flex", panel && "text-fg")} />
+          <Button variant="ghost" size="sm" square aria-label={indicatorText("tickets.toggleDetails")} aria-pressed={panel} onClick={togglePanel} icon={<PanelRight className="size-4 rtl:-scale-x-100" />} className={cn("hidden lg:inline-flex", panel && "text-fg")} />
         </Tooltip>
       </header>
 
@@ -589,7 +601,7 @@ function PanelBody({ ref, row, width, children }: { ref: RefObject<HTMLDivElemen
   return (
     <div
       ref={ref}
-      className="h-full w-[var(--pane-details-live,var(--pane-details,300px))] overflow-y-auto border-l border-line"
+      className="h-full w-[var(--pane-details-live,var(--pane-details,300px))] overflow-y-auto border-s border-line"
       style={width === null ? undefined : ({ "--pane-details": `${clampWidth("details", width, room)}px` } as CSSProperties)}
     >
       {children}
@@ -615,7 +627,7 @@ export function HeaderPills({ t, bar }: { t: Ticket; bar: boolean }) {
       {!bar && display.severity && t.severity && <HeaderSeverity t={t} />}
       {late && <SlaPill ticket={t} />}
       {t.spam && <Badge tone="red">{tr("detail.spam")}</Badge>}
-      {!bar && <TicketTeamChips t={t} ctx={teamsCtx} className="ml-0.5" />}
+      {!bar && <TicketTeamChips t={t} ctx={teamsCtx} className="ms-0.5" />}
     </span>
   );
 }
