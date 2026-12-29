@@ -164,6 +164,9 @@
       "error": "Der Bot des Schlüssels konnte nicht geändert werden"
     },
     "notes": "Notizen hinzufügen",
+    "draft": "Antworten und Weiterleitungen entwerfen",
+    "send": "Freigegebene Entwürfe senden",
+    "sendHint": "Wählen Sie die Postfächer für den Versand aus. Geben Sie jeden gespeicherten Entwurf einzeln in Mail frei.",
     "organize": {
       "label": "E-Mails sortieren",
       "accounts": "Mailkonten",
@@ -200,6 +203,7 @@
         "read": "nur lesen",
         "subscribe": "Live-Ereignisse (abonnieren)",
         "draft": "entwirft Antworten in Ihrem Namen",
+        "send": "Freigegebene Entwürfe senden",
         "organize": "sortiert E-Mails",
         "notes": "fügt interne Notizen hinzu",
         "draftOrganize": "entwirft Antworten und sortiert E-Mails"
@@ -207,6 +211,7 @@
       "word": {
         "subscribe": "abonnieren",
         "draft": "Entwürfe",
+        "send": "Senden",
         "organize": "Sortieren",
         "notes": "Notizen",
         "draftOrganize": "Entwürfe und Sortieren"

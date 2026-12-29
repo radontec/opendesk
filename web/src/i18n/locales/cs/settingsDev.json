@@ -166,6 +166,9 @@
       "error": "Bota klíče se nepodařilo změnit"
     },
     "notes": "Přidat poznámky",
+    "draft": "Připravovat odpovědi a přeposílání",
+    "send": "Odesílat schválené koncepty",
+    "sendHint": "Vyberte účty pro odesílání. Každý uložený koncept schvalte zvlášť v poště.",
     "organize": {
       "label": "Třídit poštu",
       "accounts": "Poštovní účty",
@@ -202,6 +205,7 @@
         "read": "pouze čtení",
         "subscribe": "živé události (odběr)",
         "draft": "připravuje koncepty odpovědí vaším jménem",
+        "send": "Odesílat schválené koncepty",
         "organize": "třídí poštu",
         "notes": "přidává interní poznámky",
         "draftOrganize": "připravuje koncepty a třídí poštu"
@@ -209,6 +213,7 @@
       "word": {
         "subscribe": "odběr",
         "draft": "připravuje koncepty vaším jménem",
+        "send": "odesílání",
         "organize": "třídění",
         "notes": "poznámky",
         "draftOrganize": "koncepty a třídění"

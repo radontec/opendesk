@@ -2497,6 +2497,19 @@ export function registerCollab() {
     return respond(204);
   });
 
+  const sendKeys = (ctx: Ctx) => {
+    requireCollab(ctx.ws);
+    requireAct(ctx.ws);
+    const m = draftOr404(ctx);
+    return ctx.ws.apiKeys.filter((k) => k.created_by?.id === db.meId && k.scopes.includes("collab:send") && k.send_account_ids?.includes(m.account_id));
+  };
+  get("/v1/collab/drafts/:id/send-keys", (ctx) => sendKeys(ctx).map(({ id, name, prefix }) => ({ id, name, prefix })));
+  post("/v1/collab/drafts/:id/approve-send", (ctx) => {
+    if (!sendKeys(ctx).some((k) => k.id === ctx.body.api_key_id)) throw notFound("API key");
+    if (draftOr404(ctx).draft_version !== ctx.body.draft_version) throw new HttpError(409, "draft_changed", "This draft has changed.");
+    return respond(204);
+  });
+
   post("/v1/collab/drafts/:id/send", (ctx) => {
     requireCollab(ctx.ws);
     requireAct(ctx.ws);

@@ -165,6 +165,9 @@
       "error": "Impossible de changer le bot de la clé"
     },
     "notes": "Ajouter des notes",
+    "draft": "Préparer des réponses et des transferts",
+    "send": "Envoyer les brouillons approuvés",
+    "sendHint": "Choisissez les comptes autorisés pour l’envoi. Approuvez chaque brouillon enregistré dans Mail.",
     "organize": {
       "label": "Trier les e-mails",
       "accounts": "Comptes de messagerie",
@@ -201,6 +204,7 @@
         "read": "lecture seule",
         "subscribe": "événements en direct (abonnement)",
         "draft": "brouillons en votre nom",
+        "send": "Envoyer les brouillons approuvés",
         "organize": "trie les e-mails",
         "notes": "ajoute des notes internes",
         "draftOrganize": "rédige des brouillons et trie les e-mails"
@@ -208,6 +212,7 @@
       "word": {
         "subscribe": "abonnement",
         "draft": "brouillons",
+        "send": "envoi",
         "organize": "tri",
         "notes": "ajout de notes",
         "draftOrganize": "brouillons et tri"

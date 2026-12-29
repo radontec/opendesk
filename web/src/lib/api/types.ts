@@ -1229,6 +1229,7 @@ export type ApiKey = {
   prefix: string;
   scopes: string[];
   mail_account_ids?: string[];
+  send_account_ids?: string[];
   last_used_at: string | null;
   expires_at: string | null;
   created_at: string;

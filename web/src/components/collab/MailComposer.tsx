@@ -37,6 +37,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
 import { AccountDot } from "./bits";
+import { DraftApproval } from "./DraftApproval";
 import { FollowUpMenu } from "./FollowUps";
 import { MailSavedReplyButton, useMailSavedReplies } from "./MailSavedReplies";
 import { holdSend, markSending, reopenDraft, undoSendSeconds } from "./outbox";
@@ -838,6 +839,9 @@ export function MailComposer({ ref, variant, threadId, lastSentId, accounts, acc
                 {send.isPending || saving ? t("composer.sending") : t("composer.send")}
               </Button>
             </Tooltip>
+            {saveState === "saved" && draft.draftId && draft.draftVersion && watchedThread && recipients > 0 && !busy && !saving && !send.isPending && !conflict && !replyChanged && (
+              <DraftApproval key={draft.draftVersion} id={draft.draftId} version={draft.draftVersion} threadId={watchedThread} />
+            )}
             <SnoozeMenu
               onSnooze={(at) => void submit(at.toISOString())}
               heading={t("composer.sendAndSnoozeUntil")}

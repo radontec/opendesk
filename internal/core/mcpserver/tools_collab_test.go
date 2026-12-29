@@ -131,6 +131,46 @@ func TestMCPDraftQuotesOriginal(t *testing.T) {
 		return ""
 	}
 	older, incoming := originals[0], originals[1]
+	t.Run("forward a selected message and approve a separate send key", func(t *testing.T) {
+		var forward collabDraftResult
+		call(t, session, "draft_collab_forward", map[string]any{"conversation": thread, "message_id": older.ID.String(), "to": []string{"new@example.invalid"}, "body": "Please check."}, &forward)
+		if forward.DraftID == "" || forward.DraftVersion == "" || forward.Conversation == "" || forward.Conversation == thread || forward.Subject != "Fwd: Order <42>" {
+			t.Fatalf("forward: %+v", forward)
+		}
+		var detail collab.MailThreadDetail
+		e.Do("GET", "/v1/collab/threads/"+forward.Conversation, e.WS.Owner.As(e.WS), nil).Want(t, 200).JSON(t, &detail)
+		if len(detail.Messages) != 1 || !detail.Messages[0].Draft || !strings.Contains(detail.Messages[0].BodyText, "First question.") || strings.Contains(detail.Messages[0].BodyText, "Friday") {
+			t.Fatalf("forwarded wrong message: %+v", detail.Messages)
+		}
+		sendKey := e.APIKey(e.WS, auth.ScopeCollabSend)
+		e.Exec(`UPDATE api_keys SET created_by=$1,send_account_ids=ARRAY[$2::uuid] WHERE workspace_id=$3 AND key_hash=$4`, e.WS.Owner.ID, account, e.WS.ID, crypto.HashToken(sendKey))
+		sender := e.session(sendKey)
+		for _, arg := range []string{"approved", "to", "body", "attachment_ids"} {
+			if _, err := sendCollabDraft(e.Ctx, nil, json.RawMessage(`{"draft_id":"`+forward.DraftID+`","draft_version":"1","`+arg+`":true}`)); err == nil {
+				t.Fatalf("accepted %s", arg)
+			}
+		}
+		args := map[string]any{"draft_id": forward.DraftID, "draft_version": forward.DraftVersion}
+		if !call(t, sender, "send_collab_draft", args, nil).IsError {
+			t.Fatal("sent without approval")
+		}
+		keys := []struct {
+			ID string `json:"id"`
+		}{}
+		path := "/v1/collab/drafts/" + forward.DraftID
+		e.Do("GET", path+"/send-keys", e.WS.Owner.As(e.WS), nil).Want(t, 200).JSON(t, &keys)
+		if len(keys) != 1 {
+			t.Fatalf("keys: %v", keys)
+		}
+		e.Do("POST", path+"/approve-send", e.WS.Owner.As(e.WS), map[string]string{"api_key_id": keys[0].ID, "draft_version": forward.DraftVersion}).Want(t, 204)
+		var sent struct {
+			ID string `json:"message_id"`
+		}
+		call(t, sender, "send_collab_draft", args, &sent)
+		if sent.ID == "" || !call(t, sender, "send_collab_draft", args, nil).IsError {
+			t.Fatal("expected exactly one submission")
+		}
+	})
 	refs := []string{older.MessageID, incoming.MessageID}
 	draftID := save(map[string]any{}, incoming, refs, "Could you confirm <Friday>?", "Friday works.", true)
 	save(map[string]any{"draft_id": draftID}, incoming, refs, "Could you confirm <Friday>?", "Friday morning works.", true)

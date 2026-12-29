@@ -157,6 +157,28 @@ func TestAPIKeyMailOrganizationGrants(t *testing.T) {
 	create := func(scopes []string, ids ...uuid.UUID) resp {
 		return c.do("POST", "/v1/api-keys", map[string]any{"name": "Triage", "scopes": scopes, "mail_account_ids": ids})
 	}
+	send := []string{"collab:send"}
+	if r := create(append(send, "collab:organize"), allowed); r.Status != 422 {
+		t.Fatalf("inherited organization grants: %d", r.Status)
+	}
+	for _, test := range []struct {
+		id   uuid.UUID
+		want int
+	}{{other, 404}, {allowed, 201}} {
+		r := c.do("POST", "/v1/api-keys", map[string]any{"name": "Send", "scopes": send, "send_account_ids": []uuid.UUID{test.id}})
+		if r.Status != test.want {
+			t.Fatalf("send grants: %d %s", r.Status, r.Raw)
+		}
+		if r.Status == 201 {
+			path := "/v1/api-keys/" + r.str("id")
+			if r = c.do("PATCH", path, map[string]any{"scopes": []string{"collab:draft"}}); r.Status != 200 {
+				t.Fatalf("remove send: %s", r.Raw)
+			}
+			if r = c.do("PATCH", path, map[string]any{"scopes": send}); r.Status != 422 {
+				t.Fatalf("reused old grants: %d", r.Status)
+			}
+		}
+	}
 	notes := []string{"tickets:notes", "collab:notes"}
 	if r := create(notes); r.Status != 422 {
 		t.Fatalf("Mail notes without grants: %d %s", r.Status, r.Raw)

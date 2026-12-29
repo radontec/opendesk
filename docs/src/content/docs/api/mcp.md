@@ -182,6 +182,30 @@ Give each contact and company the id your own system uses as its `external_id`. 
 
 Creating a contact whose email or `external_id` another contact already has, or a company whose domain or `external_id` is taken, fails with `already_exists` and returns that record as `existing`, so the client can update it. Pass `if_exists: "update"` to update it in the same call. Updates never drop labels or field values you did not name. Deleting, merging and blocking contacts stay in the app (or the API bridge, with the same permissions).
 
+### Forward a message and approve a send
+
+With `collab:draft`, call `get_collab_conversation` to choose a message. For example, call
+`draft_collab_forward` with `{"conversation":"<conversation id>","message_id":"<message id>","to":["review@example.invalid"],"body":"Please review."}`.
+The introduction and recipients are optional. The draft includes the original message and its files.
+Open the new conversation in Mail or find it in Drafts. Review the content and files in the composer.
+You can still send it yourself.
+
+To let a client submit a reviewed draft, follow these steps.
+
+1. In Settings → API keys, choose Send approved drafts (`collab:send`) and select the sending accounts.
+   This permission is off in every preset. It has its own account list and gives no permission to read or edit mail.
+2. As the key creator, open a draft saved through OpenDesk, add recipients and wait for it to save.
+   Choose the shield beside Send. Check the sender, To, Cc, Bcc, subject, body and files.
+   Approve the named key for one send within 15 minutes. Saving again cancels approval.
+3. Call `send_collab_draft` with only the `draft_id` and `draft_version` returned by the draft tool.
+   After edits, read the new version with `get_collab_conversation` using a key with read access.
+   The server checks the approval, the key creator’s current access and the exact saved message.
+   A successful call returns `message_id`.
+
+A send attempt uses up the approval even if the provider times out. Check Sent and the provider
+before making a fresh draft or saving and approving another version. Never retry an uncertain delivery.
+The provider’s direct message size limits apply. For large Microsoft drafts, use Send in Mail.
+
 ### Organize OpenDesk Mail
 
 Enable `collab:organize` in **Settings → API keys** and select the mail accounts the key may organize. Presets leave it off. Its access follows the key creator's current role and account visibility. You can give a key this scope independently of `collab:draft`.

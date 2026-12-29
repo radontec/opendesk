@@ -163,6 +163,9 @@
       "error": "无法修改密钥的机器人"
     },
     "notes": "添加备注",
+    "draft": "起草回复和转发邮件",
+    "send": "发送已批准的草稿",
+    "sendHint": "选择此密钥可用的发件账户。请在邮件中逐一批准已保存的草稿。",
     "organize": {
       "label": "整理邮件",
       "accounts": "邮件帐户",
@@ -199,6 +202,7 @@
         "read": "只读",
         "subscribe": "实时事件（订阅）",
         "draft": "以你的身份起草回复",
+        "send": "发送已批准的草稿",
         "organize": "整理邮件",
         "notes": "添加内部备注",
         "draftOrganize": "起草回复并整理邮件"
@@ -206,6 +210,7 @@
       "word": {
         "subscribe": "订阅",
         "draft": "以你的身份起草",
+        "send": "发送",
         "organize": "整理",
         "notes": "添加备注",
         "draftOrganize": "起草和整理"

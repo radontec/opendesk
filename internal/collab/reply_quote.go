@@ -18,7 +18,9 @@ import (
 
 // replyQuote quotes the original's text, so the quote can be edited in another mail client,
 // and only the addresses that were visible on it (never its Bcc).
-func replyQuote(m *messageRow) string {
+func replyQuote(m *messageRow) string { return originalQuote(m, false) }
+
+func originalQuote(m *messageRow, forward bool) string {
 	var quote strings.Builder
 	quote.WriteString(`<blockquote class="gmail_quote"><p>----- Original Message -----<br>`)
 	row := func(label, value string) {
@@ -39,7 +41,11 @@ func replyQuote(m *messageRow) string {
 	}
 	row("Subject", m.Subject)
 	quote.WriteString("</p>")
-	quote.WriteString(email.TextToHTML(m.BodyText))
+	if forward && m.BodyHTML != "" {
+		quote.WriteString(m.BodyHTML)
+	} else {
+		quote.WriteString(email.TextToHTML(m.BodyText))
+	}
 	quote.WriteString("</blockquote>")
 	return quote.String()
 }

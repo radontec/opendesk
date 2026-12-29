@@ -32,8 +32,8 @@ var errDraftsUnsupported = httpx.E(422, "drafts_unsupported", "This account cann
 
 // What an AI credential may not do with drafts ("AI drafts").
 var (
-	errAIDraftMode         = httpx.E(403, "ai_draft_reply_only", "An AI credential drafts replies to a conversation only (mode reply or reply_all).")
-	errAIDraftForwardFiles = httpx.E(403, "ai_draft_no_files", "An AI credential cannot forward files from the original message.")
+	errAIDraftMode         = httpx.E(403, "ai_draft_reply_only", "Choose a message to reply to or forward.")
+	errAIDraftForwardFiles = httpx.E(403, "ai_draft_no_files", "Only a forward can include the original files.")
 	errAIDraftNotOwn       = httpx.E(403, "ai_draft_not_own",
 		"This draft was not written by this API key, or a person has saved it since. Save a new draft instead.")
 )
@@ -86,6 +86,7 @@ type messageBody struct {
 
 func (s *service) registerDraftRoutes(api huma.API) {
 	s.registerTyping(api)
+	s.registerDraftApprovals(api)
 	collabOp(api, huma.Operation{OperationID: "upload-collab-draft-attachment", Method: http.MethodPost, Path: "/v1/collab/draft-attachments",
 		Summary: "Upload a file for an AI reply draft", DefaultStatus: http.StatusCreated, MaxBodyBytes: hd.MaxAttachmentUploadBody,
 		Middlewares: huma.Middlewares{hd.LimitAttachmentUploadBody(api)}},
@@ -117,11 +118,11 @@ func (s *service) registerDraftRoutes(api huma.API) {
 			}
 			b := in.Body
 			if viaAIClient(p) {
-				// An AI client answers a conversation, attaching only its own uploads.
-				if b.Mode != ModeReply && b.Mode != ModeReplyAll {
+				// An AI client always starts from a visible message.
+				if b.Mode != ModeReply && b.Mode != ModeReplyAll && b.Mode != ModeForward {
 					return nil, errAIDraftMode
 				}
-				if b.ForwardAttachments {
+				if b.ForwardAttachments && b.Mode != ModeForward {
 					return nil, errAIDraftForwardFiles
 				}
 			} else if b.AINote != "" {
@@ -143,7 +144,13 @@ func (s *service) registerDraftRoutes(api huma.API) {
 				return nil, err
 			}
 			body := b.BodyHTML
-			if viaAIClient(p) && quoteWanted(b.IncludeQuote) && savedReplyQuote(body) == "" {
+			if viaAIClient(p) && b.Mode == ModeForward {
+				if t.orig.Draft || b.AINote != "" {
+					return nil, httpx.Validation("Choose a non-draft message and leave out ai_note for a forward.")
+				}
+				body += originalQuote(t.orig, true)
+				b.ForwardAttachments = true
+			} else if viaAIClient(p) && quoteWanted(b.IncludeQuote) && savedReplyQuote(body) == "" {
 				body += replyQuote(t.orig)
 			}
 			var threadID *uuid.UUID
@@ -279,6 +286,15 @@ func (s *service) registerDraftRoutes(api huma.API) {
 				return nil, err
 			}
 			defer unlock()
+			// A provider timeout can leave the attempted revision open in another composer.
+			var attempted bool
+			if err := s.d.DB.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM collab_draft_sends
+                WHERE workspace_id = $1 AND draft_id = $2 AND attempted_at IS NOT NULL)`, p.WorkspaceID, m.ID).Scan(&attempted); err != nil {
+				return nil, httpx.Wrap(err)
+			}
+			if attempted {
+				return nil, httpx.E(409, "draft_send_attempted", "Check Sent before saving a new version. This draft was already submitted for delivery.")
+			}
 			snoozeUntil, err := sendSnoozeTime(a, in.SnoozeUntil)
 			if err != nil {
 				return nil, err

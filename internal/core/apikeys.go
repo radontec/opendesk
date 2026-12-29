@@ -41,6 +41,7 @@ type CoreAPIKey struct {
 	PrivateTeams []PrivateTeamGrant `json:"private_teams"`
 	// MailAccountIDs selects the accounts for organization and notes. Only the key creator sees them.
 	MailAccountIDs []uuid.UUID `json:"mail_account_ids,omitempty"`
+	SendAccountIDs []uuid.UUID `json:"send_account_ids,omitempty"`
 	// RecordRequests: every request the key makes is kept 90 days (GET /v1/api-keys/{id}/requests).
 	RecordRequests bool `json:"record_requests" doc:"Every request the key makes is recorded and kept 90 days"`
 	// ErrorCount24h counts the recorded requests that failed (status 400 and up) in the last
@@ -56,7 +57,7 @@ type CoreAPIKeyWithSecret struct {
 	Secret string `json:"secret" doc:"The full key. Shown once."`
 }
 
-var apiKeySelect = `SELECT k.id, k.name, k.prefix, k.scopes, k.last_used_at, k.expires_at, k.created_at, k.record_requests, k.mail_account_ids,
+var apiKeySelect = `SELECT k.id, k.name, k.prefix, k.scopes, k.last_used_at, k.expires_at, k.created_at, k.record_requests, k.mail_account_ids, k.send_account_ids,
 	CASE WHEN k.record_requests THEN (SELECT count(*)::int FROM api_key_requests r WHERE r.api_key_id = k.id
 		AND r.created_at > now() - interval '24 hours' AND r.status >= 400) END, k.bot_id,
 	u.id, u.name, u.email, u.avatar_url, ` + grantedTeamsSQL("k.private_team_ids", "k.workspace_id") + `,
@@ -68,7 +69,7 @@ func scanAPIKey(r pgx.Row) (CoreAPIKey, error) {
 	var uid *uuid.UUID
 	var name, email, avatar *string
 	var grants []byte
-	if err := r.Scan(&k.ID, &k.Name, &k.Prefix, &k.Scopes, &k.LastUsedAt, &k.ExpiresAt, &k.CreatedAt, &k.RecordRequests, &k.MailAccountIDs, &k.ErrorCount24h, &k.BotID, &uid, &name, &email, &avatar,
+	if err := r.Scan(&k.ID, &k.Name, &k.Prefix, &k.Scopes, &k.LastUsedAt, &k.ExpiresAt, &k.CreatedAt, &k.RecordRequests, &k.MailAccountIDs, &k.SendAccountIDs, &k.ErrorCount24h, &k.BotID, &uid, &name, &email, &avatar,
 		&k.PrivateTeamIDs, &grants); err != nil {
 		return k, err
 	}
@@ -96,16 +97,17 @@ func loadAPIKey(ctx context.Context, q db.Querier, wid, id uuid.UUID) (CoreAPIKe
 func apiKeyForViewer(k CoreAPIKey, userID uuid.UUID) CoreAPIKey {
 	if k.CreatedBy == nil || k.CreatedBy.ID != userID {
 		k.MailAccountIDs = nil
+		k.SendAccountIDs = nil
 	}
 	return k
 }
 
 // keyMailAccounts validates new grants against the creator's current account visibility.
 // Kept grants can be removed even when an account was disconnected or is no longer shared.
-func keyMailAccounts(ctx context.Context, tx pgx.Tx, p *auth.Principal, creator *uuid.UUID, scopes []string, current []uuid.UUID, requested *[]uuid.UUID) ([]uuid.UUID, bool, error) {
-	if !slices.Contains(scopes, auth.ScopeCollabOrganize) && !slices.Contains(scopes, auth.ScopeCollabNotes) {
+func keyMailAccounts(ctx context.Context, tx pgx.Tx, p *auth.Principal, creator *uuid.UUID, enabled bool, current []uuid.UUID, requested *[]uuid.UUID) ([]uuid.UUID, bool, error) {
+	if !enabled {
 		if requested != nil && len(*requested) > 0 {
-			return nil, false, httpx.Validation("Mail accounts require collab:organize or collab:notes.")
+			return nil, false, httpx.Validation("Select the matching mail permission first.")
 		}
 		return []uuid.UUID{}, false, nil
 	}
@@ -260,6 +262,7 @@ func (s *svc) registerAPIKeys(api huma.API) {
 			Body struct {
 				Name           string      `json:"name" maxLength:"200"`
 				Scopes         []string    `json:"scopes" maxItems:"20"`
+				SendAccountIDs []uuid.UUID `json:"send_account_ids,omitempty" maxItems:"100" doc:"Mail accounts for collab:send"`
 				MailAccountIDs []uuid.UUID `json:"mail_account_ids,omitempty" maxItems:"100" doc:"Mail accounts for collab:organize and collab:notes"`
 				ExpiresAt      *time.Time  `json:"expires_at,omitempty"`
 				// PrivateTeamIDs: private teams whose tickets the key sees; only their members add them.
@@ -310,20 +313,24 @@ func (s *svc) registerAPIKeys(api huma.API) {
 				if err != nil {
 					return err
 				}
-				accounts, _, err := keyMailAccounts(ctx, tx, p, &p.UserID, scopes, nil, &in.Body.MailAccountIDs)
+				accounts, _, err := keyMailAccounts(ctx, tx, p, &p.UserID, slices.Contains(scopes, auth.ScopeCollabOrganize) || slices.Contains(scopes, auth.ScopeCollabNotes), nil, &in.Body.MailAccountIDs)
+				if err != nil {
+					return err
+				}
+				sendAccounts, _, err := keyMailAccounts(ctx, tx, p, &p.UserID, slices.Contains(scopes, auth.ScopeCollabSend), nil, &in.Body.SendAccountIDs)
 				if err != nil {
 					return err
 				}
 				id := ids.New()
-				if _, err := tx.Exec(ctx, `INSERT INTO api_keys (id, workspace_id, name, prefix, key_hash, scopes, created_by, expires_at, private_team_ids, record_requests, bot_id, mail_account_ids)
-					VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, id, p.WorkspaceID, name, prefix, hash, scopes, p.UserID, in.Body.ExpiresAt, teams, in.Body.RecordRequests, bot, accounts); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO api_keys (id, workspace_id, name, prefix, key_hash, scopes, created_by, expires_at, private_team_ids, record_requests, bot_id, mail_account_ids, send_account_ids)
+					VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`, id, p.WorkspaceID, name, prefix, hash, scopes, p.UserID, in.Body.ExpiresAt, teams, in.Body.RecordRequests, bot, accounts, sendAccounts); err != nil {
 					return err
 				}
 				if err := saveGrants(ctx, tx, p, grantAPIKey, id, teams); err != nil {
 					return err
 				}
 				if err := audit.Log(ctx, tx, p, p.WorkspaceID, "api_key.created", "api_key", &id,
-					map[string]any{"name": name, "scopes": scopes, "prefix": prefix, "private_team_ids": uuidStrings(teams), "record_requests": in.Body.RecordRequests, "bot_id": bot, "mail_account_ids": accounts}); err != nil {
+					map[string]any{"name": name, "scopes": scopes, "prefix": prefix, "private_team_ids": uuidStrings(teams), "record_requests": in.Body.RecordRequests, "bot_id": bot, "mail_account_ids": accounts, "send_account_ids": sendAccounts}); err != nil {
 					return err
 				}
 				k, err = loadAPIKey(ctx, tx, p.WorkspaceID, id)
@@ -358,6 +365,7 @@ func (s *svc) registerAPIKeys(api huma.API) {
 				// ExpiresAt moves the key's expiry: a later date or null (never) asks for the same
 				// fresh sign-in as creating a key; an earlier one applies at once.
 				ExpiresAt      expiryChange `json:"expires_at,omitempty" required:"false"`
+				SendAccountIDs *[]uuid.UUID `json:"send_account_ids,omitempty" maxItems:"100" doc:"Mail accounts for collab:send"`
 				MailAccountIDs *[]uuid.UUID `json:"mail_account_ids,omitempty" maxItems:"100" doc:"Mail accounts for collab:organize and collab:notes, replacing the current selection"`
 			}
 		}) (*struct{ Body CoreAPIKey }, error) {
@@ -392,9 +400,9 @@ func (s *svc) registerAPIKeys(api huma.API) {
 				var current, scopes []string
 				var bot, creator *uuid.UUID
 				var expires *time.Time
-				var mailBefore []uuid.UUID
-				err := tx.QueryRow(ctx, `SELECT private_team_ids::text[], scopes, bot_id, created_by, expires_at, mail_account_ids FROM api_keys WHERE id = $1 AND workspace_id = $2 AND revoked_at IS NULL FOR UPDATE`,
-					id, p.WorkspaceID).Scan(&current, &scopes, &bot, &creator, &expires, &mailBefore)
+				var mailBefore, sendBefore []uuid.UUID
+				err := tx.QueryRow(ctx, `SELECT private_team_ids::text[], scopes, bot_id, created_by, expires_at, mail_account_ids, send_account_ids FROM api_keys WHERE id = $1 AND workspace_id = $2 AND revoked_at IS NULL FOR UPDATE`,
+					id, p.WorkspaceID).Scan(&current, &scopes, &bot, &creator, &expires, &mailBefore, &sendBefore)
 				if db.IsNotFound(err) {
 					return httpx.NotFound("API key")
 				}
@@ -425,11 +433,15 @@ func (s *svc) registerAPIKeys(api huma.API) {
 					added, removed = scopeChanges(before, wanted)
 					scopes, scopesChanged = wanted, len(added)+len(removed) > 0
 				}
-				mailAccounts, mailWidened, err := keyMailAccounts(ctx, tx, p, creator, scopes, mailBefore, in.Body.MailAccountIDs)
+				mailAccounts, mailWidened, err := keyMailAccounts(ctx, tx, p, creator, slices.Contains(scopes, auth.ScopeCollabOrganize) || slices.Contains(scopes, auth.ScopeCollabNotes), mailBefore, in.Body.MailAccountIDs)
 				if err != nil {
 					return err
 				}
-				if len(added) > 0 || mailWidened {
+				sendAccounts, sendWidened, err := keyMailAccounts(ctx, tx, p, creator, slices.Contains(scopes, auth.ScopeCollabSend), sendBefore, in.Body.SendAccountIDs)
+				if err != nil {
+					return err
+				}
+				if len(added) > 0 || mailWidened || sendWidened {
 					// More access for a live credential: the same checks as making a new key.
 					if err := s.requireMFA(ctx, p); err != nil {
 						return err
@@ -437,7 +449,7 @@ func (s *svc) registerAPIKeys(api huma.API) {
 					if err := requireRecentLogin(ctx, tx, p); err != nil {
 						return err
 					}
-					if (creator == nil || *creator != p.UserID) && (slices.Contains(added, auth.ScopeCollabDraft) || slices.Contains(added, auth.ScopeCollabOrganize) || slices.Contains(added, auth.ScopeCollabNotes)) {
+					if (creator == nil || *creator != p.UserID) && (slices.Contains(added, auth.ScopeCollabDraft) || slices.Contains(added, auth.ScopeCollabOrganize) || slices.Contains(added, auth.ScopeCollabNotes) || slices.Contains(added, auth.ScopeCollabSend)) {
 						return httpx.E(http.StatusForbidden, "forbidden", "Only the member who created this key can grant access to their mail.")
 					}
 				}
@@ -454,7 +466,7 @@ func (s *svc) registerAPIKeys(api huma.API) {
 					}
 				}
 				if _, err := tx.Exec(ctx, `UPDATE api_keys SET name = COALESCE($3, name), private_team_ids = COALESCE($4, private_team_ids), bot_id = $5, scopes = $6, record_requests = COALESCE($7, record_requests),
-					expires_at = $8, mail_account_ids = $9 WHERE id = $1 AND workspace_id = $2`, id, p.WorkspaceID, name, teams, bot, scopes, in.Body.RecordRequests, expires, mailAccounts); err != nil {
+					expires_at = $8, mail_account_ids = $9, send_account_ids = $10 WHERE id = $1 AND workspace_id = $2`, id, p.WorkspaceID, name, teams, bot, scopes, in.Body.RecordRequests, expires, mailAccounts, sendAccounts); err != nil {
 					return err
 				}
 				if in.Body.PrivateTeamIDs != nil {
@@ -468,6 +480,16 @@ func (s *svc) registerAPIKeys(api huma.API) {
 				if scopesChanged {
 					if err := audit.Log(ctx, tx, p, p.WorkspaceID, "api_key.scopes_changed", "api_key", &id,
 						map[string]any{"name": k.Name, "from": before, "to": k.Scopes, "added": added, "removed": removed}); err != nil {
+						return err
+					}
+				}
+				if !slices.Equal(sendBefore, sendAccounts) {
+					if _, err := tx.Exec(ctx, `UPDATE collab_draft_sends SET api_key_id = NULL, approved_by = NULL, approved_at = NULL
+                        WHERE workspace_id = $1 AND api_key_id = $2 AND NOT (account_id = ANY($3))`, p.WorkspaceID, id, sendAccounts); err != nil {
+						return err
+					}
+					if err := audit.Log(ctx, tx, p, p.WorkspaceID, "api_key.send_accounts_changed", "api_key", &id,
+						map[string]any{"name": k.Name, "from": sendBefore, "to": sendAccounts}); err != nil {
 						return err
 					}
 				}

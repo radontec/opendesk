@@ -135,14 +135,14 @@ func TestAIClientDrafts(t *testing.T) {
 		t.Fatal("the conversation was marked read")
 	}
 
-	// Replies only, without files.
+	// New mail is out of scope. Only forwards carry the original files.
 	if st := doJSON(t, "POST", ai.URL+"/v1/collab/drafts", map[string]any{"account_id": a.ID, "mode": "new", "to": []string{"x@example.com"},
 		"subject": "Hi", "body_html": "<p>x</p>"}, &e); st != 403 {
 		t.Fatalf("new mail: %d", st)
 	}
-	if st := doJSON(t, "POST", ai.URL+"/v1/collab/drafts", map[string]any{"account_id": a.ID, "mode": "forward", "message_id": m1.ID,
+	if st := doJSON(t, "POST", ai.URL+"/v1/collab/drafts", map[string]any{"account_id": a.ID, "mode": "reply", "message_id": m1.ID,
 		"to": []string{"x@example.com"}, "subject": "", "body_html": "<p>x</p>", "forward_attachments": true}, &e); st != 403 {
-		t.Fatalf("forward: %d", st)
+		t.Fatalf("forward files on reply: %d", st)
 	}
 
 	// A person's draft is theirs: the key cannot save it again, and once a person saves

@@ -231,7 +231,7 @@ func (s *service) collabKeyMember(ctx context.Context, q db.Querier, min auth.Ro
 	if err := products.RequireMail(ctx, q, s.d.Plan, s.d.Cfg.Collab, p.WorkspaceID); err != nil {
 		return nil, nil, err
 	}
-	query := `SELECT m.user_id, m.role, k.mail_account_ids FROM api_keys k
+	query := `SELECT m.user_id, m.role, CASE WHEN $3 = 'collab:send' THEN k.send_account_ids ELSE k.mail_account_ids END FROM api_keys k
 		JOIN members m ON m.workspace_id = k.workspace_id AND m.user_id = k.created_by
 		JOIN users u ON u.id = m.user_id AND u.suspended_at IS NULL
 		WHERE k.id = $1 AND k.workspace_id = $2 AND k.revoked_at IS NULL

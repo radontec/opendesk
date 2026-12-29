@@ -330,6 +330,11 @@
     "replyToName": "{{name}} antworten"
   },
   "composer": {
+    "reviewSend": "MCP-Versand prüfen",
+    "approvalHint": "Diese gespeicherte Version darf innerhalb von 15 Minuten einmal gesendet werden. Beim Speichern von Änderungen erlischt die Freigabe.",
+    "approveKey": "Für {{key}} freigeben",
+    "approved": "Für einmaligen Versand freigegeben",
+    "approvalFailed": "Der Entwurf konnte nicht freigegeben werden",
     "draftChanged": "Dieser Entwurf wurde geändert oder entfernt. Kopiere deine Änderungen, bevor du die Unterhaltung schließt und erneut öffnest.",
     "discardEdits": "Meine Änderungen verwerfen",
     "discardEditsConfirm": "Deine ungespeicherten Änderungen schließen? Der gespeicherte Entwurf des Teams bleibt erhalten.",

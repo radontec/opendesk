@@ -3,6 +3,7 @@ package collab
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"mime"
 	"reflect"
@@ -455,7 +456,9 @@ func (p *pass) insertMessage(ctx context.Context, tx pgx.Tx, in *newMessage) (uu
 
 	rawKey := ""
 	size := int64(len(bodyHTML) + len(text))
-	if len(atts) > 0 && !p.noRaw {
+	// Keep the exact MIME of local drafts for version-bound sends, including text-only mail.
+	localDraft := in.State.Draft && in.SentBy != nil && !p.noRaw
+	if localDraft || (len(atts) > 0 && !p.noRaw) {
 		size += int64(len(in.Raw))
 		rawKey = "collab/" + wid.String() + "/" + p.a.ID.String() + "/" + id.String() + ".eml"
 		if err := p.s.d.Storage.Put(ctx, rawKey, bytes.NewReader(in.Raw), int64(len(in.Raw)), "message/rfc822"); err != nil {
@@ -524,6 +527,16 @@ func (p *pass) insertMessage(ctx context.Context, tx pgx.Tx, in *newMessage) (uu
 	}
 	if err != nil {
 		return uuid.Nil, err
+	}
+	// Only a row inserted from these bytes can be approved. A concurrent sync
+	// may have stored a different provider version under the same remote id.
+	if localDraft {
+		digest := sha256.Sum256(in.Raw)
+		if _, err := tx.Exec(ctx, `INSERT INTO collab_draft_sends (draft_id, workspace_id, account_id, raw_sha256, fields_sha256)
+            SELECT m.id, m.workspace_id, m.account_id, $3, `+draftFieldsHash+`
+            FROM collab_messages m WHERE m.workspace_id = $1 AND m.id = $2`, wid, id, digest[:]); err != nil {
+			return uuid.Nil, err
+		}
 	}
 	if err := setMessageFolders(ctx, tx, id, nonNil(in.State.FolderIDs)); err != nil {
 		return uuid.Nil, err

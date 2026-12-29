@@ -316,6 +316,11 @@
     "replyToName": "回复 {{name}}"
   },
   "composer": {
+    "reviewSend": "检查 MCP 发送",
+    "approvalHint": "允许在 15 分钟内发送此版本一次。保存更改会取消批准。",
+    "approveKey": "批准 {{key}} 发送",
+    "approved": "已批准发送一次",
+    "approvalFailed": "无法批准此草稿",
     "draftChanged": "草稿已更改或删除。请先复制你的修改，再关闭并重新打开会话。",
     "discardEdits": "放弃我的修改",
     "discardEditsConfirm": "放弃未保存的修改？团队已保存的草稿将保持不变。",

@@ -250,11 +250,12 @@ export function registerWorkspace() {
     return { workspace: ws.workspace, role };
   });
 
-  function keyMailAccounts(ctx: Ctx, key: ApiKey, scopes: string[]): string[] | undefined {
-    if (!scopes.includes("collab:organize") && !scopes.includes("collab:notes")) return undefined;
-    const accounts = strArr(ctx.body.mail_account_ids) ?? key.mail_account_ids;
+  function keyMailAccounts(ctx: Ctx, key: ApiKey, scopes: string[], send = false): string[] | undefined {
+    if (send ? !scopes.includes("collab:send") : !scopes.includes("collab:organize") && !scopes.includes("collab:notes")) return undefined;
+    const field = send ? "send_account_ids" : "mail_account_ids";
+    const accounts = strArr(ctx.body[field]) ?? key[field];
     if (!accounts?.length) throw invalid("Choose at least one mail account.");
-    if (key.created_by?.id !== db.meId && accounts.some((id) => !key.mail_account_ids?.includes(id))) throw forbidden();
+    if (key.created_by?.id !== db.meId && accounts.some((id) => !key[field]?.includes(id))) throw forbidden();
     return [...new Set(accounts)];
   }
 
@@ -276,6 +277,7 @@ export function registerWorkspace() {
     const key: ApiKey = { id: uuid(), name, prefix: secret.slice(0, 16), scopes, last_used_at: null, expires_at: s(ctx, "expires_at") ?? null, created_at: nowIso(), created_by: userRef(db.meId) };
     key.bot_id = keyBot(ctx, scopes);
     key.mail_account_ids = keyMailAccounts(ctx, key, scopes);
+    key.send_account_ids = keyMailAccounts(ctx, key, scopes, true);
     setGrants(ctx.ws, key, privateTeams(ctx, []));
     ctx.ws.apiKeys.unshift(key);
     audit(ctx.ws, "api_key.created", "api_key", key.id, { name });
@@ -288,7 +290,8 @@ export function registerWorkspace() {
     const scopes = strArr(ctx.body.scopes);
     const before = key.scopes;
     const accounts = keyMailAccounts(ctx, key, scopes ?? before);
-    if (scopes?.some((sc) => !before.includes(sc)) || accounts?.some((id) => !key.mail_account_ids?.includes(id))) {
+    const sendAccounts = keyMailAccounts(ctx, key, scopes ?? before, true);
+    if (scopes?.some((sc) => !before.includes(sc)) || sendAccounts?.some((id) => !key.send_account_ids?.includes(id)) || accounts?.some((id) => !key.mail_account_ids?.includes(id))) {
       if (db.stepUp === "mfa_required") throw new HttpError(403, "mfa_required", "this action requires two-factor authentication");
       if (db.stepUp === "reauth_required") throw new HttpError(403, "reauth_required", "For your security, sign in again to do this. Your last sign-in is more than 12 hours old.");
     }
@@ -308,6 +311,7 @@ export function registerWorkspace() {
     }
     assign(key, ctx.body, ["name", "scopes"]);
     key.mail_account_ids = accounts;
+    key.send_account_ids = sendAccounts;
     if (scopes && (scopes.length !== before.length || scopes.some((sc) => !before.includes(sc))))
       audit(ctx.ws, "api_key.scopes_changed", "api_key", key.id, { from: before, to: key.scopes });
     if ("private_team_ids" in ctx.body) setGrants(ctx.ws, key, privateTeams(ctx, key.private_team_ids ?? []));

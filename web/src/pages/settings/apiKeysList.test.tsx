@@ -104,6 +104,13 @@ describe("groupScopes", () => {
     ]);
   });
 
+  it("shows sending as a separate permission", () => {
+    expect(groupScopes(["collab:send", "collab:organize"])).toEqual([
+      { resource: "collab", level: "send" },
+      { resource: "collab", level: "organize" },
+    ]);
+  });
+
   it("gives one entry per resource with the permissions granted", () => {
     expect(groupScopes(["tickets:read", "tickets:write", "contacts:read", "realtime", "collab:draft"])).toEqual([
       { resource: "tickets", level: "readWrite" },

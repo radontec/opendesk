@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 export const RESOURCES = ["tickets", "contacts", "kb", "changelog", "wiki", "settings", "members", "realtime", "collab"] as const;
 export type Resource = (typeof RESOURCES)[number];
 /** What a key may do on a resource: read and write are independent; realtime subscribes to live events; collab drafts replies as the key's creator. */
-export type Level = "write" | "readWrite" | "read" | "subscribe" | "draft" | "organize" | "draftOrganize" | "notes";
+export type Level = "write" | "readWrite" | "read" | "subscribe" | "draft" | "organize" | "draftOrganize" | "send" | "notes";
 
 /** Show the separate note grant alongside any read or write permissions. */
 export function groupScopes(scopes: string[]): { resource: Resource; level: Level }[] {
@@ -18,6 +18,7 @@ export function groupScopes(scopes: string[]): { resource: Resource; level: Leve
     if (r === "realtime") {
       if (set.has("realtime")) out.push({ resource: r, level: "subscribe" });
     } else if (r === "collab") {
+      if (set.has("collab:send")) out.push({ resource: r, level: "send" });
       const draft = set.has("collab:draft");
       const organize = set.has("collab:organize");
       if (organize) out.push({ resource: r, level: draft ? "draftOrganize" : "organize" });
@@ -47,7 +48,7 @@ function Chip({ resource, level }: { resource: Resource; level: Level }) {
     <Tooltip content={words}>
       <span aria-label={words} data-level={level} className={chipBase}>
         {name}
-        {level === "notes" || level === "subscribe" || level === "draft" || level === "organize" || level === "draftOrganize" ? (
+        {level === "send" || level === "notes" || level === "subscribe" || level === "draft" || level === "organize" || level === "draftOrganize" ? (
           <span className="text-fg-4">· {t(`apiKeys.list.word.${level}`)}</span>
         ) : (
           <>

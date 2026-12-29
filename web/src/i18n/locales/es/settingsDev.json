@@ -165,6 +165,9 @@
       "error": "No se pudo cambiar el bot de la clave"
     },
     "notes": "Añadir notas",
+    "draft": "Redactar respuestas y reenvíos",
+    "send": "Enviar borradores aprobados",
+    "sendHint": "Elige las cuentas de envío. Aprueba cada borrador guardado por separado en Mail.",
     "organize": {
       "label": "Organizar correo",
       "accounts": "Cuentas de correo",
@@ -201,6 +204,7 @@
         "read": "solo lectura",
         "subscribe": "eventos en vivo (suscribir)",
         "draft": "borradores de respuestas como tú",
+        "send": "Enviar borradores aprobados",
         "organize": "organiza el correo",
         "notes": "añade notas internas",
         "draftOrganize": "redacta borradores y organiza el correo"
@@ -208,6 +212,7 @@
       "word": {
         "subscribe": "suscribir",
         "draft": "borradores como tú",
+        "send": "enviar",
         "organize": "organizar",
         "notes": "añadir notas",
         "draftOrganize": "borradores y organización"
