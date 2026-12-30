@@ -653,6 +653,25 @@
         }
       }
     },
+    "hold": {
+      "label": "Attendre avant de prévenir",
+      "hint": "Laisse aux règles, aux automatisations et aux collègues le temps de trier d’abord le nouveau courrier. Un ticket marqué comme spam, résolu ou doté d’une étiquette silencieuse pendant l’attente n’est pas annoncé.",
+      "custom": "{{seconds}} secondes",
+      "options": {
+        "0": "Ne pas attendre",
+        "30": "30 secondes",
+        "60": "1 minute",
+        "120": "2 minutes",
+        "300": "5 minutes",
+        "600": "10 minutes",
+        "900": "15 minutes"
+      }
+    },
+    "quiet": {
+      "label": "Étiquettes silencieuses",
+      "hint": "Un nouveau ticket portant l’une de ces étiquettes n’est pas annoncé.",
+      "placeholder": "Aucune étiquette"
+    },
     "followUpTitle": "Suites de tickets fermés",
     "followUpHint": "Un e-mail qui répond à un ticket fermé ouvre un nouveau ticket, lié au ticket fermé.",
     "followUp": {

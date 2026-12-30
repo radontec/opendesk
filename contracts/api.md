@@ -207,6 +207,8 @@ type AssignmentRule = { target_type: "mailbox" | "team"; target_id: string; mode
 type NewTicketNotify = "auto" | "everyone" | "leads" | "off";
 type Assignment = { mode: AssignMode /* = settings.auto_assign */; rules: AssignmentRule[]; auto_away_minutes: number /* 0 = off */;
   new_ticket_notify: NewTicketNotify /* = settings.new_ticket_notify; empty or unknown reads as "auto" */;
+  new_ticket_notify_delay: number /* = settings.new_ticket_notify_delay, seconds 0..900, default 0; see "Assignment" */;
+  new_ticket_quiet_labels: string[] /* = settings.new_ticket_quiet_labels, at most 20, default []; see "Assignment" */;
   followup_keeps_assignee: boolean /* = settings.followup_keeps_assignee, default false: a customer's follow-up of a closed ticket is created assigned to that ticket's assignee; see "Assignment" */;
   alert_quotes_message: boolean /* = settings.alert_quotes_message, default false: new_ticket, customer_replied and thread_replied notifications quote the message, up to 1000 characters with its line breaks; off, customer_replied and thread_replied keep a 140-character excerpt and new_ticket has none */;
   chat_mode: AssignMode /* = settings.chat_assign; default "none" */; chat_skill_id: string | null /* = settings.chat_assign_skill_id; null when unset or the skill is gone */ };
@@ -360,10 +362,15 @@ type ContactMessage = { id: string; subject: string; label: string; status: "ope
 ### Auth and account (owner: backend-core)
 | method | path | body → response |
 | --- | --- | --- |
-| GET | `/v1/auth/config` | → `{ providers: [{id:"google"|"microsoft"|"github"|"oidc"|"apple", name}], password_login: bool, signup_enabled: bool, passkeys: bool, turnstile_site_key: string \| null, native: {app_attest: bool, apple: bool, push: "direct"\|"relay"\|"off", relay_url: string \| null}, web_push_key: string \| null }`. `passkeys` is true when passkey sign-in is available; `apple` is listed in `providers` only when Sign in with Apple is set up for the web (`APPLE_SERVICES_ID` and the Sign in with Apple key); `native` is for the native apps (`contracts/native.md`): `app_attest` when `APP_ATTEST_APP_IDS` is set, `apple` when `APPLE_BUNDLE_IDS` is set (the iPhone app's own Sign in with Apple, `POST /v1/auth/apple/native`), `push` from the APNs key / `PUSH_RELAY_URL`, `relay_url` only with `push: "relay"`; `web_push_key` is the VAPID public key browsers subscribe with (`contracts/native.md` "Web Push") |
+| GET | `/v1/auth/config` | → `{ providers: [{id:"google"|"microsoft"|"github"|"oidc"|"apple", name}], password_login: bool, email_code: bool, signup_enabled: bool, passkeys: bool, turnstile_site_key: string \| null, native: {app_attest: bool, apple: bool, push: "direct"\|"relay"\|"off", relay_url: string \| null}, web_push_key: string \| null }`. `email_code` is true when signing in with an emailed code is on (`EMAIL_SIGN_IN`, "Sign in by email" below); `passkeys` is true when passkey sign-in is available; `apple` is listed in `providers` only when Sign in with Apple is set up for the web (`APPLE_SERVICES_ID` and the Sign in with Apple key); `native` is for the native apps (`contracts/native.md`): `app_attest` when `APP_ATTEST_APP_IDS` is set, `apple` when `APPLE_BUNDLE_IDS` is set (the iPhone app's own Sign in with Apple, `POST /v1/auth/apple/native`), `push` from the APNs key / `PUSH_RELAY_URL`, `relay_url` only with `push: "relay"`; `web_push_key` is the VAPID public key browsers subscribe with (`contracts/native.md` "Web Push") |
 | POST | `/v1/auth/register` | `{email,password,name,turnstile_token?,app_attest?,invite_token?}` → `{access_token, expires_in, user}` + the account's refresh cookie, `od_rt_<user id hex>` (native requests: `refresh_token` in the body, no cookie). `409 too_many_accounts` when the browser already holds 5 other accounts (see "Several accounts" below). `409 email_taken` (the address's owner is emailed about the attempt, at most 3 times a day). With signup off, only a valid `invite_token` for the same email may register (`403 signup_disabled`); an invite token also marks the email verified |
 | POST | `/v1/auth/login` | `{email,password,turnstile_token?,app_attest?}` → `{access_token, expires_in, user, change_password?}` or `{mfa_required:true, mfa_token}`. `change_password: true` (here, or from `/v1/auth/mfa` after the code): the password is in the breached list or shorter than the rules now ask; the app asks for a new one |
 | POST | `/v1/auth/mfa` | `{mfa_token, code}` → `{access_token, expires_in, user, redirect_to?, change_password?}`. `code` is a 6-digit TOTP code or a recovery code (`xxxx-xxxx-xxxx-xxxx`) |
+| POST | `/v1/auth/email-code/start` | `{email, redirect_to?, turnstile_token?, app_attest?}` → `{session, expires_in}` (600 seconds). Emails a 6-digit code and a link ("Sign in by email" below). The same answer for every address. Same human check as `/v1/auth/login`. `404 email_sign_in_off` |
+| POST | `/v1/auth/email-code/verify` | `{session, code}` or `{link}` → same as `/v1/auth/login` (tokens or `mfa_required`), with `redirect_to?`; an address without an account gets `{signup_required: true, signup_token, email, redirect_to?}`. `400 invalid_code`, `400 code_expired`, `403 signup_disabled` |
+| POST | `/v1/auth/email-code/register` | `{signup_token, name}` → tokens, with the address verified. `400 code_expired`, `409 email_taken`, `422 invalid_name` |
+| POST | `/v1/auth/agent/start` \| `/verify` \| `/poll` | An AI agent asks for an API key for the person it works for: `contracts/agent.md` "Sign-up from an agent" |
+| POST | `/v1/agent-requests/lookup` \| `/approve` \| `/deny` | `{code}`, signed in: the page where a person answers an agent (same section) |
 | POST | `/v1/auth/refresh` | `{user_id?}` with the account's cookie, or `{refresh_token}` in the body when there is no cookie → `{access_token, expires_in, user}`. Rotates only that account's refresh token (native requests get the new `refresh_token` in the body). Without `user_id`, the account this browser used most recently. A refused refresh (`401 unauthenticated`) clears only that account's cookie |
 | POST | `/v1/auth/accounts` | cookies → `{accounts: [{user: {id, name, email, avatar_url}, memberships: [{workspace: {id, name, slug, avatar_url}, role}]}]}`: the accounts this browser is signed in to, in the order they were added. Rotates nothing; accounts whose session ended are left out and their cookies cleared. Native requests get `[]` |
 | POST | `/v1/auth/logout` | `{user_id?, all?, refresh_token?}` → 204. Signs out of the access token's account (else `user_id`'s, else the body token's session): revokes the session (and its push devices), closes its sockets, clears only that account's cookie. `{all: true}` signs out of every account in this browser |
@@ -371,7 +378,7 @@ type ContactMessage = { id: string; subject: string; label: string; status: "ope
 | POST | `/v1/auth/password/reset` | `{token, password, app_attest?}` → 204. A native request's `app_attest` proof is verified when sent (action `password_reset`); the emailed token is the gate |
 | POST | `/v1/auth/app-attest/challenge` | `{}` → `{challenge}`: 32 random bytes, base64url, single use, 5 minutes. 60 per IP per hour. `404 app_attest_off` without `APP_ATTEST_APP_IDS` |
 | POST | `/v1/auth/app-attest/keys` | `{key_id (base64), attestation (base64 CBOR), challenge}` → 204. Verifies Apple's attestation over `SHA256(challenge)` and stores the key; the challenge is spent either way. `400 invalid_attestation` (also for a key attested before). 20 per IP per hour |
-| POST | `/v1/auth/email/verify` | `{token}` → 204 |
+| POST | `/v1/auth/email/verify` | `{token}` → 204. Confirms the account's address, or moves the account to a new one ("Changing the sign-in email"). `400 invalid_token`; `409 email_taken` when another account took the new address meanwhile |
 | POST | `/v1/auth/email/resend` | → 204 |
 | GET | `/v1/auth/oauth/{provider}/start?redirect_to=&popup=&client=native&code_challenge=` | → 302 to provider. `redirect_to` is the app path to land on after sign-in (e.g. `/inbox/mine`), returned by exchange/link; the callback itself goes to `/auth/callback`. `popup` (16..64 of `[A-Za-z0-9_-]`, ignored otherwise and for native) marks a sign-in the web app runs in a popup window: the callback then goes to `/auth/popup?code=` or `?error=`, with `&popup=<id>`, which hands the code to the waiting tab (`window.opener`, else a same-origin `BroadcastChannel`) and finishes the sign-in itself when no tab answers. `client=native` with `code_challenge` (`BASE64URL(SHA256(verifier))`, 43 chars) starts a native sign-in (`contracts/native.md`); a missing or malformed challenge answers `opendesk://auth/callback?error=invalid_request` |
 | POST | `/v1/auth/oauth/{provider}/callback` | Apple only, which answers with `response_mode=form_post`: the form (`state`, `code`, `error`, and `user` on the first authorization) → 303 to the same path as a `GET` with `state`, `code`, `error` and `name` (the name in `user`, the only part kept), so the browser-binding cookie (SameSite=Lax) comes back on a top-level `GET`. Bodies above 64 KB are refused |
@@ -391,6 +398,9 @@ type ContactMessage = { id: string; subject: string; label: string; status: "ope
 | POST | `/v1/signature-images` | multipart `file` (PNG, JPEG, GIF or WebP, at most 5 MB) → 201 `{url, width, height}`: a picture for a signature's `<img>`; 200 with the caller's own when they uploaded the same picture before (same `sha256`), which stores nothing. Any member of the workspace, signed in (an API key is `403`); 60 an hour and 200 kept per member and workspace (`422 too_many_images`). Stored as a PNG of at most 600 px on its longer side, its shape kept, in the `images` of the caller (`owner_type` user, `slot` `signature`); `url` is its `GET /v1/images/{id}`. The image sweep (every 5 minutes) marks it `in_signature_at` once a saved signature of the workspace names it (a member's, team's, mailbox's, address's, Collab account's or Collab address's `signature_html`, migration 000777); from then on emails may show it, so it stays while the caller is a member of the workspace. One no saved signature named is removed a day after its upload (picking it again starts the day again); once the caller leaves the workspace or deletes their account, theirs are removed as soon as no saved signature names them. Never replaced |
 | POST | `/v1/me/heartbeat` | → 204. Marks the user seen (auto-away). The web app sends it every 2 minutes while a tab is visible, the iPhone app every 5 while open. With `OD-Workspace` it also counts toward the member's online time there ("Agents report"), unless the workspace's `settings.agent_online_time` is false |
 | POST | `/v1/me/password` | `{current_password, new_password}` → 204 |
+| GET | `/v1/me/email` | → `EmailChange`: `{email, pending_email: string \| null, expires_at: string \| null}` ("Changing the sign-in email") |
+| POST | `/v1/me/email` | `{email, password?, code?}` → `EmailChange`. `password` is required when the account has one (`401 invalid_credentials`), else a sign-in within 12 hours (`403 reauth_required`); `code`, a current code or a recovery code, with 2FA on (`403 mfa_required`, `401 invalid_code`). `422 invalid_email` or `email_unchanged`, `409 email_taken` or `test_account`. 10 an hour per account and 5 a day per new address, counted for the whole instance |
+| DELETE | `/v1/me/email` | → 204: cancels a change that is not confirmed yet |
 | GET | `/v1/me/sessions` / DELETE `/v1/me/sessions/{id}` | paginated `[{id, user_agent, ip, created_at, last_used_at, current, client: "web"\|"desktop"\|"ios"}]` / revoke (deletes the session's push devices) |
 | POST | `/v1/me/devices` | `{platform: "ios", token?, relay_token?, environment: "production"\|"sandbox", app_version, name}` → `Device`. Exactly one of `token` (hex APNs token, `push: "direct"`) or `relay_token` (`push: "relay"`); the other mode answers `422 push_unavailable`. Upserts by token and binds the device to the calling session, which keeps one device (a new token replaces the old). Audit `push_device.registered` |
 | GET | `/v1/me/devices` | → `Device[]` (not paginated; devices of live sessions) |
@@ -411,6 +421,23 @@ type ContactMessage = { id: string; subject: string; label: string; status: "ope
 | GET | `/v1/me/overview` | `{workspaces: WorkspaceOverview[]}`: every workspace the person is in, in joining order (below). No `OD-Workspace` |
 | GET | `/v1/me/shortcuts` | `{bindings: Record<string, string \| null>}`: the keys the person chose for the web app's shortcuts ("Keyboard shortcuts" below), `{}` until they change one. No `OD-Workspace` |
 | PUT | `/v1/me/shortcuts` | `{bindings}` → the same. Replaces them all; `{}` puts every shortcut back on its default keys. `422` for more than 300 shortcuts, more than 8 KB, an id that is not `<group>.<name>`, or keys that are not a binding |
+
+#### Sign in by email
+
+One email signs in or signs up. `start` stores a hashed session, and a job makes the code and the
+link and sends them, so the answer and its time do not depend on whether the address has an account.
+The email holds a 6-digit code, for the page that asked, and a link (`APP_URL/auth/email#<secret>`,
+in the fragment so it reaches no server log) for any browser. Either one spends the request.
+
+- Limits: 20 an hour per IP; per address 5 in 15 minutes and 20 a day. A request lasts 10 minutes
+  and takes 5 wrong codes, then it is spent. Code, link and session are stored hashed.
+- An account with two-factor authentication still asks for its second factor (`mfa_required`).
+- An address without an account gets a `signup_token` (30 minutes, single use), and `register` with
+  a name opens the account. With signup off, only an address with an open invitation gets one.
+- An account whose address was never confirmed belongs to whoever proves the address: its password,
+  passkeys, second factor, sessions and OAuth grants are removed, the address gets a security email
+  and the audit log an `email.claimed` entry.
+- On by default wherever platform mail is delivered; `EMAIL_SIGN_IN=false` switches it off.
 
 #### Sign in with Apple
 
@@ -486,6 +513,24 @@ answers the person (a principal for that workspace alone: their role there, its 
 ```
 
 A suspended workspace is listed with its name and nothing else.
+
+#### Changing the sign-in email
+
+The account keeps its address until the person opens the link sent to the new one, so an address
+is only ever the account's once whoever reads it agreed.
+
+- `POST /v1/me/email` emails the new address a link to `APP_URL/verify?token=`, good for 24 hours
+  and once, and tells the current address that a change was asked for, with the new address
+  masked. `pending_email` holds the new address meanwhile.
+- `POST /v1/auth/email/verify` with that token moves the account: the address counts as confirmed,
+  open verification and password reset links stop working, the old address is told, and
+  `member.updated` goes to the person's workspaces. Sessions, passkeys and linked sign-ins stay.
+- Another request replaces the one before. `DELETE /v1/me/email`, a password change and a password
+  reset cancel it.
+- An instance admin can send the same link (`contracts/admin.md`, `users.email`); it changes
+  nothing until the link is opened either.
+- Audit, in every workspace of the person: `email.change_requested`, `email.changed {from, to}`,
+  `email.change_cancelled`.
 
 ### Workspace (owner: backend-core)
 | method | path | notes |
@@ -812,7 +857,7 @@ Each counts against the hourly, daily and instance caps: with more tickets than 
 | PATCH | `/v1/view-sections` | admin (`settings:write`). `{section: string /* as its views name it, in any case */, name?: string /* renames it */, icon?: ViewIcon \| null}` → `{name, icon, views /* how many of the views the caller sees name it */}`. A section's icon belongs to its name in the workspace, matched case-insensitively: every view that names the section carries it as `section_icon`, personal, team and shared alike, and a view that takes the name takes the icon. It is checked as a view's `icon`; `null` clears it, and a patch without `icon` keeps it. `name` (as `section`: at most 60 characters, spaces collapsed) renames the section on every view the caller sees that names it (`GET /v1/views`), and the icon goes with it, unless `name` is a section with an icon of its own and no `icon` is sent, which keeps that one. The old name keeps its icon while a view (another member's own) still names it. An icon stays with its name when the section's views are deleted or moved, and shows again when a view names it. Each view of the section is announced as `view.updated`. `404` when no view the caller sees names `section` |
 | CRUD | `/v1/sla-policies` | body takes `business_hours?: boolean`, `pause_while_waiting?: boolean`, `team_id?` (null for every team). List `?team_id=` |
 | GET/PUT | `/v1/business-hours` | GET members → `BusinessHours`; PUT admin, full `BusinessHours` (`timezone` sets `settings.timezone`) → `BusinessHours`. Audit `business_hours.updated` |
-| GET/PATCH | `/v1/assignment` | GET members → `Assignment`; PATCH admin `{mode?, rules? /* replaces */, auto_away_minutes?, new_ticket_notify?, followup_keeps_assignee?, alert_quotes_message?, chat_mode?, chat_skill_id? /* "" clears */}` → `Assignment` (another `new_ticket_notify`, `chat_mode`, or a `chat_skill_id` that is not a non-archived skill of the workspace is `422`). Audit `assignment.updated {mode, rules, auto_away_minutes, new_ticket_notify, followup_keeps_assignee, alert_quotes_message, chat_mode, chat_skill_id}` |
+| GET/PATCH | `/v1/assignment` | GET members → `Assignment`; PATCH admin `{mode?, rules? /* replaces */, auto_away_minutes?, new_ticket_notify?, new_ticket_notify_delay? /* 0..900 */, new_ticket_quiet_labels? /* replaces; trimmed, blanks and repeats (any case) dropped, at most 20 */, followup_keeps_assignee?, alert_quotes_message?, chat_mode?, chat_skill_id? /* "" clears */}` → `Assignment` (another `new_ticket_notify`, a `new_ticket_notify_delay` outside 0..900, `chat_mode`, or a `chat_skill_id` that is not a non-archived skill of the workspace is `422`). Audit `assignment.updated {mode, rules, auto_away_minutes, new_ticket_notify, new_ticket_notify_delay, new_ticket_quiet_labels, followup_keeps_assignee, alert_quotes_message, chat_mode, chat_skill_id}` |
 | GET/PATCH | `/v1/triage` | GET members → `TriageSettings`; PATCH admin `{auto_triage?, fields?, assign_after_triage?, threshold?}` → `TriageSettings` (stored in `settings.ai`, contracts/ai.md). Audit `triage.updated` |
 | CRUD | `/v1/automations` | |
 | CRUD | `/v1/imports`, `/v1/imports/{id}` | admin users only (reads also API keys with `settings:read`). History imports from Zendesk, Help Scout, Freshdesk, Intercom, Front, FreeScout and CSV files: check, CSV upload, start, pause, resume, cancel, sync, undo and credential removal; see `contracts/imports.md` |
@@ -1289,8 +1334,11 @@ automations act on every ticket of the workspace.
   token refresh, `POST /v1/me/heartbeat`) for that long. `auto_away_minutes`: 0 or 10..1440, default 0.
 - Rules: at most 200, one per target, targets must be the workspace's mailboxes and teams (deleting one deletes its rule).
 - New tickets nobody is assigned to are announced with a `new_ticket` notification, in the `ticket_created` trigger
-  after auto-assignment: only a ticket still unassigned, not spam, not solved or closed and not handed off by the bot
-  (`custom.ai_handoff`). The person who created it is never told. Who hears follows `settings.new_ticket_notify`, for
+  after auto-assignment: only a ticket still unassigned, not spam, not solved or closed, without a label of
+  `settings.new_ticket_quiet_labels` (any case) and not handed off by the bot (`custom.ai_handoff`). With
+  `settings.new_ticket_notify_delay` > 0 the trigger queues `helpdesk.new_ticket_notify` that many seconds later
+  instead, and all of this, recipients included, is decided when it runs, so people, rules and integrations that
+  sort new mail act first. The person who created it is never told. Who hears follows `settings.new_ticket_notify`, for
   the ticket's team, else its mailbox's team (the assignment pool):
   - `auto` (the default): the team's leads and members (not observers or viewers), or every owner, admin and agent
     when there is no team, when that is at most 5 people; when more, the team's leads, or the owners and admins when
@@ -1535,7 +1583,7 @@ characters and validated; malformed or incomplete cursors return `400`.
 | POST | `/v1/widget/conversations/{id}/seen` | → 204. The widget sends it only while it is open with the conversation on screen and the page showing: when the conversation is shown, when the widget opens on it, when the page comes back into view, and when a reply arrives there. The reply is then not also emailed (contracts/teams.md "Chat follow-up"), and the conversation is read: with unread replies, the ticket's `visitor_read_at` becomes now (`ticket.updated`, changes `["visitor_read_at"]`). It is the only thing that reads a conversation. 30 a minute per session |
 | POST | `/v1/widget/conversations/{id}/typing` | → 204. The visitor is writing: agents on the ticket get `"customer_typing"` `{ticket_id, contact_id}` (contracts/realtime.md "Live events"), only those who may see the ticket. The widget sends it at most every 3 s while typing; 30 a minute per session |
 | POST | `/v1/widget/conversations/{id}/messages` | `{body, attachment_ids?, page_url?, fields?}` (`body` may be empty with a file) (`page_url`: the host page, https, up to 500 chars, given to the AI agent) (`fields`: as when starting one, merged into the ticket before the message is added, `null` clears; a change is the contact's, `field_changed` activities with `via: "widget"`, `ticket.updated` and the `ticket_updated` trigger, and values already set change nothing) |
-| POST | `/v1/widget/conversations/{id}/handoff` | → 204; ask for a person while the AI agent handles the conversation (contracts/agent.md) |
+| POST | `/v1/widget/conversations/{id}/handoff` | → 204; ask for a person while the AI agent handles the conversation (contracts/agent.md); `403 handoff_off` while the widget's `talk_to_person` is off |
 | POST | `/v1/widget/conversations/{id}/actions/{action_id}` | `{decision: "confirm" \| "decline"}` → 204 (contracts/agent.md "Visitor actions") |
 | POST | `/v1/widget/conversations/{id}/messages/{message_id}/rating` | `{rating: "up" \| "down" \| null}` → 204 (contracts/agent.md "Ratings") |
 | POST | `/v1/widget/attachments` | multipart. `403 attachments_off` while the session's widget has both `attachments` and `voice_messages` off, and so is a message or new conversation with `attachment_ids`. With `voice_messages` on, a recording is taken besides the widget's files: a `webm`, `ogg` or `m4a` (the types a browser records in) whose header declares sound and no picture, else `422 file_type_not_allowed`, of at most 32 KB per second of `voice_max_seconds` plus 64 KB, else `413 voice_too_long`. It is stored as `audio/webm`, `audio/ogg` or `audio/mp4`. A message or new conversation checks its `attachment_ids` again by the same rules |
@@ -1547,6 +1595,7 @@ interface WidgetSettings {
   greeting: string                      // up to 300 chars, plain text with newlines
   intro: string                         // under the greeting at the top of a new chat; up to 200 chars, plain text with newlines; "" = the translated default
   chat_welcome: boolean                 // default true: a new chat opens with the greeting and intro; false opens it empty
+  talk_to_person: boolean               // default true: "Talk to a person" shows under the AI agent's replies; false hides it and refuses the visitor's handoff request (contracts/agent.md "Handoff")
   require_email: boolean
   allowed_origins: string[]             // at most 20
   // Appearance. Every key has a default, so a stored settings.widget without it reads the same.
@@ -1592,6 +1641,7 @@ interface WidgetConfig {
   greeting: string; require_email: boolean
   intro: string                         // under the greeting in a new chat; "" = the translated default
   chat_welcome: boolean                 // false: a new chat opens empty, without the greeting and intro
+  talk_to_person: boolean               // false: the widget does not offer "Talk to a person"
   language: string                     // the brand's, else the workspace's locale when the workspace fixes it (locale_fixed); used before the visitor's browser languages, after the page's data-lang or opendesk("locale"); "" = none
   help_center_url: string | null        // the brand's help center url (contracts/teams.md) when its help center is on
   locale: string | null                 // the brand's, else the workspace's

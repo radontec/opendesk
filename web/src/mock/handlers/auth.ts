@@ -1,6 +1,6 @@
 // Auth, account, sessions and two-factor.
 
-import type { Account, Membership, TokenResponse, User } from "@/lib/api/types";
+import type { Account, EmailChange, Membership, TokenResponse, User } from "@/lib/api/types";
 import { db, me, userFromToken } from "../db";
 import { HttpError, invalid, post, get, patch, del, required, respond, s, type Ctx } from "../router";
 import { SECOND_ACCOUNT_EMAIL } from "../seed";
@@ -107,6 +107,9 @@ function accountOut(u: User): Account {
 
 let pendingMfa: string | null = null;
 // The demo account's linked sign-ins (Settings > Security).
+/** A new sign-in email whose link was not opened yet (contracts/api.md "Changing the sign-in email"). */
+let emailChange: { pending_email: string; expires_at: string } | null = null;
+
 let identities = [
   { id: "id-apple", provider: "apple" as const, email: "k7wq2m9x4d@privaterelay.appleid.com", created_at: "2026-09-02T09:14:00Z" },
   { id: "id-google", provider: "google" as const, email: "maya@margin.app", created_at: "2026-06-18T16:40:00Z" },
@@ -141,6 +144,7 @@ export function registerAuth() {
       { id: "apple", name: "Apple" },
     ],
     password_login: true,
+    email_code: true,
     signup_enabled: true,
     turnstile_site_key: null,
     web_push_key: null,
@@ -168,6 +172,40 @@ export function registerAuth() {
       throw new HttpError(409, "too_many_accounts", "You're signed in to the most accounts this browser can hold. Log out of one, then try again.");
     // A new account has no workspace yet: it goes through onboarding.
     const u: User = { id: uuid(), email, name, avatar_url: null, avatar_source: null, email_verified: false, totp_enabled: false, time_format: "auto", inbox_layout: "split", created_at: nowIso() };
+    db.users.push(u);
+    return signInAs(u);
+  });
+
+  // The demo sends no email: any six digits work, but 000000 is wrong and 999999 is too
+  // late. A known address signs in, one with "mfa" in it asks for a second factor, and any
+  // other one signs up. The link /auth/email#<address> signs in to that address.
+  const signUps = new Map<string, string>();
+  post("/v1/auth/email-code/start", (ctx) => {
+    const email = required(ctx, "email").trim().toLowerCase();
+    if (!email.includes("@")) throw new HttpError(422, "invalid_email", "Enter a valid email address.");
+    return respond(200, { session: `ec_${email}`, expires_in: 600 });
+  });
+  post("/v1/auth/email-code/verify", (ctx) => {
+    const link = s(ctx, "link");
+    const email = link ?? required(ctx, "session").slice(3);
+    if (link ? !link.includes("@") : s(ctx, "code") === "999999") throw new HttpError(400, "code_expired", "This code has expired. Ask for a new one.");
+    if (!link && s(ctx, "code") === "000000") throw new HttpError(400, "invalid_code", "That code is not right. Check it and try again.");
+    if (email.includes("mfa")) {
+      pendingMfa = (byEmail(email) ?? db.users[0]).id;
+      return { mfa_required: true, mfa_token: "mfa_mock" };
+    }
+    const u = byEmail(email);
+    if (u) return signInAs(u);
+    const token = randomToken(24);
+    signUps.set(token, email);
+    return { signup_required: true, signup_token: token, email };
+  });
+  post("/v1/auth/email-code/register", (ctx) => {
+    const email = signUps.get(required(ctx, "signup_token"));
+    const name = required(ctx, "name").trim();
+    if (!email) throw new HttpError(400, "code_expired", "This code has expired. Ask for a new one.");
+    if (byEmail(email)) throw new HttpError(409, "email_taken", "An account with this email already exists");
+    const u: User = { id: uuid(), email, name, avatar_url: null, avatar_source: null, email_verified: true, totp_enabled: false, time_format: "auto", inbox_layout: "split", created_at: nowIso() };
     db.users.push(u);
     return signInAs(u);
   });
@@ -213,6 +251,12 @@ export function registerAuth() {
   post("/v1/auth/email/verify", (ctx) => {
     const token = required(ctx, "token");
     if (token === "expired") throw new HttpError(400, "invalid_token", "This verification link has expired.");
+    // "change" opens the link of a sign-in email change.
+    if (token === "change") {
+      if (!emailChange) throw new HttpError(400, "invalid_token", "This link has expired or was already used.");
+      me().email = emailChange.pending_email;
+      emailChange = null;
+    }
     me().email_verified = true;
     return respond(204);
   });
@@ -290,6 +334,21 @@ export function registerAuth() {
   post("/v1/me/password", (ctx) => {
     if ((s(ctx, "current_password") ?? "") === "wrong") throw new HttpError(401, "invalid_credentials", "Current password is incorrect");
     checkPassword(s(ctx, "new_password"));
+    return respond(204);
+  });
+  get("/v1/me/email", (): EmailChange => ({ email: me().email, pending_email: null, expires_at: null, ...emailChange }));
+  post("/v1/me/email", (ctx): EmailChange => {
+    if ((s(ctx, "password") ?? "wrong") === "wrong") throw new HttpError(401, "invalid_credentials", "Your password is incorrect.");
+    if (me().totp_enabled && !/^\d{6}$/.test(s(ctx, "code") ?? "")) throw new HttpError(401, "invalid_code", "That code is not right.");
+    const email = required(ctx, "email").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(422, "invalid_email", "Enter a valid email address.");
+    if (email === me().email.toLowerCase()) throw new HttpError(422, "email_unchanged", "This is already the account's email address.");
+    if (db.users.some((u) => u.email.toLowerCase() === email)) throw new HttpError(409, "email_taken", "Another account already uses this email address.");
+    emailChange = { pending_email: email, expires_at: new Date(Date.now() + 86_400_000).toISOString() };
+    return { email: me().email, ...emailChange };
+  });
+  del("/v1/me/email", () => {
+    emailChange = null;
     return respond(204);
   });
   get("/v1/me/identities", () => identities);

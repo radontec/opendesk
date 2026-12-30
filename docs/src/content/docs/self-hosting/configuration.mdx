@@ -42,10 +42,12 @@ The realtime gateway also refuses to start with an `AUTH_SECRET` under 32 bytes.
 | `SECURITY_CONTACT` | empty | Where to report a security problem with this instance, `mailto:` or `https://`. When set, opendesk serves `/.well-known/security.txt` with it. |
 | `SECURITY_POLICY_URL` | empty | An `https://` page describing how you handle reports, listed in `security.txt`. |
 | `MAIL_LOG_BODIES` | `true` outside production | With `MAIL_DRIVER=log`, print message bodies (with their sign-in and reset links) to the log. Production prints only the subject and refuses `true`, so links never land in logs. |
-| `DATA_DIR` | `./data` | Local data: attachments with the `local` driver, and embedded NATS storage. |
+| `DATA_DIR` | `./data` | Local data: attachments with the `local` driver, embedded NATS storage, and what a running import keeps to resume from (`imports/`). |
 | `SERVE_WEB` | `false` | Serve the embedded web app, `/config.js` and `/config.json` (for the desktop and iPhone apps) from this binary. `true` in the self-host bundle. |
 | `SIGNUP_ENABLED` | `true` | Allow anyone to register. When `false`, only invited people can create an account. |
+| `EMAIL_SIGN_IN` | `true` (`false` in production with `MAIL_DRIVER=log`) | Let people sign in and sign up with a code or link sent to their email address. |
 | `MEMBER_DIRECT_ADD` | `true` (`false` with billing configured) | Let admins, and API keys with the `members:write` scope, [add members without an invitation](/api/resources/workspace/#add-a-member-without-an-invitation). |
+| `IMPORT_COPY_MAX_MB` | `5120` | The most one Front import keeps on this server of what it read, in MB, [to resume from](/guides/importing/). The copy is not encrypted, is deleted when the import ends and is not in backups. `0` keeps nothing. With billing configured nothing is ever kept. |
 | `TRUST_PROXY` | `false` | Take the client IP from `CF-Connecting-IP`, then the first `X-Forwarded-For` entry. Only for a proxy you control that sets those headers itself (the bundled Caddy, Cloudflare). |
 | `TRUSTED_PROXY_HOPS` | `0` | The number of proxies in front that append to `X-Forwarded-For` (nginx, Traefik, a load balancer). The client IP is the entry that many from the right, which a client cannot forge. Takes precedence over `TRUST_PROXY`. `0` uses the connection's address. See [Your own reverse proxy](/self-hosting/reverse-proxy/#client-addresses). |
 | `UPDATE_CHECK` | `true` | Look for new releases on GitHub every few hours and tell the instance admins (admin panel and email). Builds that are not a release never look. See [Backups and upgrades](/self-hosting/backups-and-upgrades/#update-notices). |

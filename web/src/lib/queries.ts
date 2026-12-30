@@ -69,6 +69,7 @@ export const qk = {
   get workspace() {
     return w(["workspace"] as const);
   },
+  email: ["me", "email"] as const,
   sessions: ["me", "sessions"] as const,
   get counts() {
     return w(["tickets", "counts"] as const);
@@ -334,6 +335,7 @@ export const qk = {
     return w(["ai-clients", "connections"] as const);
   },
   oauthRequest: (id: string) => ["oauth", "request", id] as const,
+  agentRequest: (code: string) => ["agent-request", code] as const,
   get mcpServers() {
     return w(["ai", "mcp-servers"] as const);
   },
@@ -468,6 +470,8 @@ export const q = {
   /** The workspace's starter Space, or null (another workspace's with inWorkspace). */
   starter: () => queryOptions({ queryKey: qk.starter, queryFn: async () => normalizeSpace((await api.starterSpace.get())?.space), staleTime: 60_000 }),
   workspace: () => queryOptions({ queryKey: qk.workspace, queryFn: api.workspaces.current }),
+  /** The account's sign-in email and the one waiting to be confirmed. */
+  email: () => queryOptions({ queryKey: qk.email, queryFn: api.me.email }),
   sessions: () => list(qk.sessions, api.me.sessions),
   /** Sidebar ticket counts: all zero while the workspace has Tickets off, which the API answers with feature_disabled. */
   counts: () =>
@@ -655,6 +659,7 @@ export const q = {
   aiClientServer: () => queryOptions({ queryKey: qk.aiClientServer, queryFn: api.aiClients.server, staleTime: 5 * 60_000 }),
   aiClientConnections: () => list(qk.aiClientConnections, api.aiClients.connections),
   oauthRequest: (id: string) => queryOptions({ queryKey: qk.oauthRequest(id), queryFn: () => api.oauth.request(id), retry: false, staleTime: Infinity }),
+  agentRequest: (code: string) => queryOptions({ queryKey: qk.agentRequest(code), queryFn: () => api.agentRequests.lookup(code), retry: false, staleTime: Infinity }),
   mcpServers: () => list(qk.mcpServers, () => api.ai.mcp.list()),
   knowledge: () => list(qk.knowledge, () => api.ai.knowledge.list()),
   procedures: () => list(qk.procedures, () => api.ai.procedures.list()),

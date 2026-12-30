@@ -23,6 +23,8 @@ export type User = {
   inbox_layout: InboxLayout;
   created_at: string;
 };
+/** The sign-in email, and the new one whose confirmation link has not been opened yet. */
+export type EmailChange = { email: string; pending_email: string | null; expires_at: string | null };
 export type TimeFormat = "auto" | "12h" | "24h";
 export type InboxLayout = "split" | "list";
 export type UserRef = { id: string; name: string; email: string; avatar_url: string | null };
@@ -48,6 +50,10 @@ export type WorkspaceSettings = {
   auto_assign?: AssignMode;
   /** Who hears about a new ticket nobody is assigned to (read only here, set through Assignment). Default "auto". */
   new_ticket_notify?: NewTicketNotify;
+  /** Where Assignment's new_ticket_notify_delay is stored; read and set it through Assignment. Default 0. */
+  new_ticket_notify_delay?: number;
+  /** Where Assignment's new_ticket_quiet_labels is stored; read and set it through Assignment. Default []. */
+  new_ticket_quiet_labels?: string[];
   /** Where Assignment's followup_keeps_assignee is stored; read and set it through Assignment. Default false. */
   followup_keeps_assignee?: boolean;
   /** Where Assignment's alert_quotes_message is stored; read and set it through Assignment. Default false. */
@@ -832,6 +838,10 @@ export type Assignment = {
   /** 0 is off, else 10..1440. */
   auto_away_minutes: number;
   new_ticket_notify: NewTicketNotify;
+  /** settings.new_ticket_notify_delay: seconds a new ticket waits before it is announced, so mail sorting acts first, 0..900. Default 0. */
+  new_ticket_notify_delay: number;
+  /** settings.new_ticket_quiet_labels: a new ticket with one of these labels (any case) is not announced. At most 20. */
+  new_ticket_quiet_labels: string[];
   /** settings.followup_keeps_assignee: an email that answers a closed ticket opens a follow-up assigned to that ticket's assignee. Default false. */
   followup_keeps_assignee: boolean;
   /** settings.alert_quotes_message: new-ticket, customer-reply and thread-reply alerts quote the message, up to 1000 characters with its line breaks, instead of a 140-character excerpt. Default false. */
@@ -1851,6 +1861,8 @@ export type Identity = { id: string; provider: AuthProvider["id"]; email: string
 export type AuthConfig = {
   providers: AuthProvider[];
   password_login: boolean;
+  /** A 6-digit code and a link by email sign people in, and open accounts. Missing on older servers. */
+  email_code?: boolean;
   signup_enabled: boolean;
   turnstile_site_key: string | null;
   /** The VAPID public key browsers subscribe to web pushes with; null when the server sends none. */
@@ -1873,6 +1885,20 @@ export type MfaChallenge = { mfa_required: true; mfa_token: string; redirect_to?
 /** OAuth exchange: the provider's email belongs to an existing password account. */
 export type LinkRequired = { link_required: true; link_token: string; email: string; redirect_to?: string };
 export type LoginResponse = TokenResponse | MfaChallenge;
+/** The code or the link proved an address without an account: a name finishes the sign-up. */
+export type SignupRequired = { signup_required: true; signup_token: string; email: string; redirect_to?: string };
+export type EmailCodeResponse = LoginResponse | SignupRequired;
+/** An AI agent asking for an API key, as the approval page shows it (contracts/agent.md "Sign-up from an agent"). */
+export type AgentRequest = {
+  user_code: string;
+  client_name: string;
+  /** The address the agent was given, or "". */
+  email: string;
+  ip: string;
+  scopes: string[];
+  workspaces: { id: string; name: string; role: Role; can_approve: boolean }[];
+  expires_at: string;
+};
 export type ExchangeResponse = TokenResponse | MfaChallenge | LinkRequired;
 export type Me = { user: User; memberships: Membership[] };
 export type Session = {
@@ -2350,6 +2376,8 @@ export type WidgetSettings = {
   intro: string;
   /** A new chat opens with the greeting and intro; off, it opens empty. */
   chat_welcome: boolean;
+  /** "Talk to a person" shows under the AI agent's replies; off, the API refuses that handoff too. */
+  talk_to_person: boolean;
   require_email: boolean;
   /** At most 20. */
   allowed_origins: string[];
@@ -2446,6 +2474,8 @@ export type WidgetConfig = {
   intro?: string;
   /** false: a new chat opens empty; older servers omit it. */
   chat_welcome?: boolean;
+  /** false: no "Talk to a person" button; older servers omit it. */
+  talk_to_person?: boolean;
   /** The widget's fixed language; "" or missing: the visitor's browser. */
   language?: string;
   brand?: { name: string; color: string | null };
@@ -2659,7 +2689,7 @@ export type AISettings = {
   fast_model?: string;
   /** The widget agent; "" follows `model`. */
   widget_model?: string;
-  /** 1..100, default 20: agent replies in one conversation before it hands off. */
+  /** 0..100, default 20: agent replies in one conversation before it hands off; 0 is no limit. */
   widget_max_replies?: number;
   /** At most 20 topics of 2..100 chars the agent declines. */
   widget_blocked_topics?: string[];
@@ -2667,6 +2697,14 @@ export type AISettings = {
   widget_monthly_cap_usd?: number;
   /** Ask for an email before handing off when the visitor has none. Default true. */
   widget_collect_email?: boolean;
+  /** The agent may hand off by itself. Default true. */
+  widget_handoff_agent?: boolean;
+  /** A chat message that asks for a person hands off before the agent answers. Default true. */
+  widget_handoff_visitor_request?: boolean;
+  /** The decision model checks each message for whether a person is needed. Default true. */
+  widget_handoff_needs_human?: boolean;
+  /** 0..100, default 5: the agent's emails and suggestions to one customer an hour; 0 is no limit. */
+  widget_contact_hourly_limit?: number;
 };
 // Asking a teammate's Ollie (contracts/ai.md "Asking a teammate"): the caller's own sharing.
 export type PeerMode = "verbatim" | "summary" | "none";
@@ -2943,7 +2981,21 @@ export type SuggestedReply = {
 
 export type PlaygroundMessage = { role: "visitor" | "agent"; text: string };
 export type PlaygroundVisitor = { name?: string; email?: string; verified?: boolean; user_id?: string };
-export type PlaygroundSettings = Partial<Pick<AISettings, "widget_model" | "widget_blocked_topics" | "tone" | "reply_language" | "instructions">> & {
+export type PlaygroundSettings = Partial<
+  Pick<
+    AISettings,
+    | "widget_model"
+    | "widget_blocked_topics"
+    | "widget_max_replies"
+    | "widget_handoff_agent"
+    | "widget_handoff_visitor_request"
+    | "widget_handoff_needs_human"
+    | "widget_contact_hourly_limit"
+    | "tone"
+    | "reply_language"
+    | "instructions"
+  >
+> & {
   /** Answer as this bot; default the default bot. */
   bot_id?: string;
   /** Unsaved edits of that bot. */

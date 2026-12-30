@@ -822,7 +822,8 @@ The same, by hand:
 ```sh
 cd /opt/opendesk
 docker compose exec -T postgres pg_dump -U opendesk -d opendesk -Fc > db.dump
-docker cp "$(docker compose ps -q opendesk)":/data - | gzip > data.tar.gz   # attachments, NATS store
+docker run --rm --volumes-from "$(docker compose ps -aq opendesk):ro" alpine:3.22 \
+  tar -cf - --exclude=data/imports -C / data | gzip > data.tar.gz           # attachments, NATS store
 cp .env env                                                                 # CREDENTIALS_KEY lives here
 ```
 

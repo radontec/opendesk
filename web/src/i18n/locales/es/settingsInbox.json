@@ -653,6 +653,25 @@
         }
       }
     },
+    "hold": {
+      "label": "Esperar antes de avisar",
+      "hint": "Da tiempo a las reglas, automatizaciones y compañeros para ordenar el correo nuevo primero. Un ticket marcado como spam, resuelto o con una etiqueta silenciosa mientras espera no se anuncia.",
+      "custom": "{{seconds}} segundos",
+      "options": {
+        "0": "No esperar",
+        "30": "30 segundos",
+        "60": "1 minuto",
+        "120": "2 minutos",
+        "300": "5 minutos",
+        "600": "10 minutos",
+        "900": "15 minutos"
+      }
+    },
+    "quiet": {
+      "label": "Etiquetas silenciosas",
+      "hint": "Un ticket nuevo con una de estas etiquetas no se anuncia.",
+      "placeholder": "Sin etiquetas"
+    },
     "followUpTitle": "Seguimientos de tickets cerrados",
     "followUpHint": "Un correo que responde un ticket cerrado abre un ticket nuevo, vinculado al cerrado.",
     "followUp": {

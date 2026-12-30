@@ -663,6 +663,25 @@
         }
       }
     },
+    "hold": {
+      "label": "Počkat před oznámením",
+      "hint": "Pravidla, automatizace a kolegové tak mají čas novou poštu nejdřív roztřídit. Tiket, který je mezitím označen jako spam, vyřešen nebo dostane tichý štítek, se neoznámí.",
+      "custom": "{{seconds}} s",
+      "options": {
+        "0": "Nečekat",
+        "30": "30 sekund",
+        "60": "1 minuta",
+        "120": "2 minuty",
+        "300": "5 minut",
+        "600": "10 minut",
+        "900": "15 minut"
+      }
+    },
+    "quiet": {
+      "label": "Tiché štítky",
+      "hint": "Nový tiket s některým z těchto štítků se neoznámí.",
+      "placeholder": "Žádné štítky"
+    },
     "followUpTitle": "Navazující tikety po uzavření",
     "followUpHint": "E-mailová odpověď na uzavřený tiket otevře nový tiket propojený s původním.",
     "followUp": {

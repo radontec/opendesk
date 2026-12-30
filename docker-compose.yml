@@ -76,6 +76,8 @@ services:
       # Caddy is the only way in, and it replaces X-Forwarded-For with the peer.
       TRUST_PROXY: "true"
       SIGNUP_ENABLED: ${SIGNUP_ENABLED:-true}
+      # Sign in with a code sent by email. Empty: on once platform email is set up.
+      EMAIL_SIGN_IN: ${EMAIL_SIGN_IN:-}
       # Look for new releases and tell the instance admins (docs: self-hosting/backups-and-upgrades).
       UPDATE_CHECK: ${UPDATE_CHECK:-true}
       # debug, info, warn or error (docs: self-hosting/configuration).
@@ -130,6 +132,7 @@ services:
       MAILBOX_IMAP: ${MAILBOX_IMAP:-true}
       MAILBOX_SYSTEM_SEND: ${MAILBOX_SYSTEM_SEND:-true}
       MEMBER_DIRECT_ADD: ${MEMBER_DIRECT_ADD:-}
+      IMPORT_COPY_MAX_MB: ${IMPORT_COPY_MAX_MB:-5120}
       # Collab: members' own mail accounts (contracts/collab.md).
       COLLAB: ${COLLAB:-true}
       COLLAB_IMAP: ${COLLAB_IMAP:-true}
@@ -346,7 +349,7 @@ services:
   ollama:
     <<: *hardening
     profiles: [ollama]
-    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.21}
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.25}
     environment:
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
     volumes:
@@ -355,7 +358,7 @@ services:
 
   ollama-init:
     profiles: [ollama]
-    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.21}
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.25}
     restart: "no"
     logging: *logging
     environment:

@@ -58,6 +58,7 @@ type coreAuthConfig struct {
 	PasswordLogin    bool               `json:"password_login"`
 	SignupEnabled    bool               `json:"signup_enabled"`
 	Passkeys         bool               `json:"passkeys" doc:"Passkey sign-in is available"`
+	EmailCode        bool               `json:"email_code" doc:"Signing in with a code sent by email is available (POST /v1/auth/email-code/start)"`
 	TurnstileSiteKey *string            `json:"turnstile_site_key"`
 	Native           coreNativeConfig   `json:"native" doc:"What the native apps need to sign in and receive pushes"`
 	WebPushKey       *string            `json:"web_push_key" doc:"The VAPID public key browsers subscribe to web pushes with; null when this server sends none"`
@@ -100,7 +101,7 @@ func (s *svc) registerAuth(api huma.API) {
 		Summary: "Sign-in options", Tags: tags, Security: []map[string][]string{}},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body coreAuthConfig }, error) {
 			c := coreAuthConfig{Providers: []coreAuthProvider{}, PasswordLogin: true, SignupEnabled: s.d.Cfg.SignupEnabled,
-				Passkeys: s.webauthn != nil}
+				Passkeys: s.webauthn != nil, EmailCode: s.d.Cfg.EmailSignIn}
 			for _, p := range s.oauth.list {
 				c.Providers = append(c.Providers, coreAuthProvider{ID: p.id, Name: p.name})
 			}
@@ -279,7 +280,8 @@ func (s *svc) registerAuth(api huma.API) {
 				if tag.RowsAffected() == 0 {
 					return errInvalidToken()
 				}
-				if _, err := tx.Exec(ctx, `UPDATE one_time_tokens SET used_at = now() WHERE user_id = $1 AND purpose = $2 AND used_at IS NULL`, uid, ottReset); err != nil {
+				// A change of the sign-in email asked for before the reset ends with it.
+				if _, err := spendTokens(ctx, tx, uid, ottReset, ottChangeEmail); err != nil {
 					return err
 				}
 				if err := revokeOtherSessions(ctx, tx, uid, uuid.Nil); err != nil {
@@ -313,11 +315,15 @@ func (s *svc) registerAuth(api huma.API) {
 			}
 			err := s.tx(ctx, func(tx pgx.Tx) error {
 				o, err := consumeOneTime(ctx, tx, ottVerifyEmail, in.Body.Token)
-				if db.IsNotFound(err) || (err == nil && o.UserID == nil) {
-					return errInvalidToken()
+				if db.IsNotFound(err) {
+					// The link may confirm the new address of an account that changes its email.
+					return s.confirmEmailChange(ctx, tx, ri, in.Body.Token)
 				}
 				if err != nil {
 					return err
+				}
+				if o.UserID == nil {
+					return errInvalidToken()
 				}
 				tag, err := tx.Exec(ctx, `UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()), updated_at = now()
 					WHERE id = $1 AND email = $2`, *o.UserID, o.Email)

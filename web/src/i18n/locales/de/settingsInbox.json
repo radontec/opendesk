@@ -627,6 +627,25 @@
         }
       }
     },
+    "hold": {
+      "label": "Vor der Benachrichtigung warten",
+      "hint": "Regeln, Automationen und Kollegen haben so Zeit, neue Mails zuerst zu sortieren. Ein Ticket, das in dieser Zeit als Spam markiert, gelöst oder mit einem stillen Label versehen wird, wird nicht gemeldet.",
+      "custom": "{{seconds}} Sekunden",
+      "options": {
+        "0": "Nicht warten",
+        "30": "30 Sekunden",
+        "60": "1 Minute",
+        "120": "2 Minuten",
+        "300": "5 Minuten",
+        "600": "10 Minuten",
+        "900": "15 Minuten"
+      }
+    },
+    "quiet": {
+      "label": "Stille Labels",
+      "hint": "Ein neues Ticket mit einem dieser Labels wird nicht gemeldet.",
+      "placeholder": "Keine Labels"
+    },
     "followUpTitle": "Folgetickets zu geschlossenen Tickets",
     "followUpHint": "Eine E-Mail, die auf ein geschlossenes Ticket antwortet, eröffnet ein neues Ticket, das mit dem geschlossenen verknüpft ist.",
     "followUp": {

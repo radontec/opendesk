@@ -40,6 +40,7 @@ type WidgetSettings struct {
 	Greeting       string   `json:"greeting"`
 	Intro          string   `json:"intro" doc:"Under the greeting in a new chat; empty = the translated default"`
 	ChatWelcome    bool     `json:"chat_welcome" doc:"A new chat opens with the greeting and intro; off, it opens empty"`
+	TalkToPerson   bool     `json:"talk_to_person" doc:"The widget offers Talk to a person under the AI agent's replies; off, a visitor's handoff request is refused too"`
 	RequireEmail   bool     `json:"require_email"`
 	Enabled        bool     `json:"enabled"`
 	AllowedOrigins []string `json:"allowed_origins"`
@@ -85,7 +86,7 @@ const (
 func DefaultWidgetSettings() WidgetSettings {
 	return WidgetSettings{Greeting: "Hi! How can we help?", Enabled: true, AllowedOrigins: []string{},
 		Theme: "auto", Position: "right", OffsetX: 20, OffsetY: 20, Launcher: "icon", Radius: "soft",
-		ChatWelcome: true, ShowTeam: true, Suggestions: []string{}, Topics: []WidgetTopic{}, EmailFollowUp: true, Attachments: true,
+		ChatWelcome: true, TalkToPerson: true, ShowTeam: true, Suggestions: []string{}, Topics: []WidgetTopic{}, EmailFollowUp: true, Attachments: true,
 		AttachmentTypes: []string{}, VoiceMaxSeconds: 60, Texts: map[string]WidgetTexts{}}
 }
 
@@ -163,6 +164,11 @@ type Settings struct {
 	AutoAwayMinutes int `json:"auto_away_minutes"`
 	// NewTicketNotifyRaw is settings.new_ticket_notify; read it with NewTicketNotify().
 	NewTicketNotifyRaw string `json:"new_ticket_notify"`
+	// NewTicketNotifyDelay holds the new ticket notification this many seconds, so rules,
+	// people and integrations that sort mail as it lands act first; 0 = at once.
+	NewTicketNotifyDelay int `json:"new_ticket_notify_delay"`
+	// NewTicketQuietLabels: a new ticket carrying one of these labels (any case) is not announced.
+	NewTicketQuietLabels []string `json:"new_ticket_quiet_labels"`
 	// FollowUpKeepsAssignee gives a follow-up of a closed ticket (an email answering it opens a
 	// new ticket) to the closed ticket's assignee. Default false.
 	FollowUpKeepsAssignee bool `json:"followup_keeps_assignee"`
@@ -192,6 +198,17 @@ const (
 	NewTicketNotifyLeads    = "leads"
 	NewTicketNotifyOff      = "off"
 )
+
+// MaxNewTicketNotifyDelay bounds settings.new_ticket_notify_delay, in seconds.
+const MaxNewTicketNotifyDelay = 900
+
+// MaxNewTicketQuietLabels bounds settings.new_ticket_quiet_labels.
+const MaxNewTicketQuietLabels = 20
+
+// NewTicketDelay is settings.new_ticket_notify_delay as a duration, within bounds.
+func (s Settings) NewTicketDelay() time.Duration {
+	return time.Duration(min(max(s.NewTicketNotifyDelay, 0), MaxNewTicketNotifyDelay)) * time.Second
+}
 
 // NewTicketNotifyModes are the values of settings.new_ticket_notify.
 var NewTicketNotifyModes = []string{NewTicketNotifyAuto, NewTicketNotifyEveryone, NewTicketNotifyLeads, NewTicketNotifyOff}

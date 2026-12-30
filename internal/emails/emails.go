@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/useopendesk/opendesk/internal/config"
 	"github.com/useopendesk/opendesk/internal/mailer"
@@ -20,6 +21,8 @@ const Contact = "team@opendesk.sh"
 type Site struct {
 	AppURL string
 	APIURL string
+	// SiteURL is where the terms are.
+	SiteURL string
 	// Contact is an address for questions in footers; empty on self-hosted instances,
 	// whose people ask their own admins.
 	Contact string
@@ -30,7 +33,7 @@ type Site struct {
 
 // SiteFrom reads the instance's site. The Cloud (billing on) shows opendesk's contact.
 func SiteFrom(c *config.Config) Site {
-	s := Site{AppURL: c.AppURL, APIURL: c.APIURL, Legal: c.EmailLegal.Line()}
+	s := Site{AppURL: c.AppURL, APIURL: c.APIURL, SiteURL: c.SiteURL, Legal: c.EmailLegal.Line()}
 	if c.BillingEnabled() {
 		s.Contact = Contact
 	}
@@ -75,6 +78,70 @@ func VerifyEmail(s Site, link string) mailer.Mail {
 			Contact: s.Contact,
 		},
 	})
+}
+
+// ConfirmNewEmail asks the new address of an account to confirm it.
+func ConfirmNewEmail(s Site, link string) mailer.Mail {
+	return s.build(mailer.Email{
+		Subject:   "Confirm your new email",
+		Preheader: "One click to use this address for your opendesk account.",
+		Heading:   "Confirm your new email",
+		Intro: []string{"Confirm this address to use it for your opendesk account. You then sign in with it, and sign-in help and notification emails come here.",
+			"Until you do, the account keeps its current address."},
+		Button: &mailer.Button{Label: "Confirm new email", URL: link},
+		Outro:  []string{"The link works for 24 hours and only once."},
+		Footer: mailer.Footer{
+			Reason:  "You get this email because someone asked to use this address for their opendesk account. If that was not you, ignore it and nothing happens.",
+			Contact: s.Contact,
+		},
+	})
+}
+
+// EmailChangeRequested tells the current address of an account that a new one was asked
+// for. byAdmin: an administrator of the instance asked, not the person.
+func EmailChangeRequested(s Site, newEmail string, byAdmin bool) mailer.Mail {
+	who := "Someone signed in to your opendesk account asked"
+	if byAdmin {
+		who = "An administrator of this opendesk instance asked"
+	}
+	return s.build(mailer.Email{
+		Subject:   "Your sign-in email is about to change",
+		Preheader: "The change happens once the new address is confirmed.",
+		Heading:   "Your sign-in email is about to change",
+		Intro: []string{who + " to change its email address to " + maskEmail(newEmail) + ". The change happens once the link sent there is opened.",
+			"If this was expected, there is nothing to do. If it was not, reset your password now: that cancels the change and signs every device out."},
+		Button: &mailer.Button{Label: "Reset password", URL: s.App("/forgot")},
+		Footer: mailer.Footer{
+			Reason:  "You get this email because this is the sign-in address of an opendesk account. We always send it, so you know about every change.",
+			Contact: s.Contact,
+		},
+	})
+}
+
+// EmailChanged tells the old address of an account that the account left it.
+func EmailChanged(s Site, newEmail string) mailer.Mail {
+	return s.build(mailer.Email{
+		Subject:   "Your sign-in email was changed",
+		Preheader: "Your opendesk account no longer uses this address.",
+		Heading:   "Your sign-in email was changed",
+		Intro: []string{"Your opendesk account now uses " + maskEmail(newEmail) + ". This address no longer signs in and gets no more email about the account.",
+			"If this was you, there is nothing to do. If it was not, contact the administrator of your workspace right away."},
+		Footer: mailer.Footer{
+			Reason:  "You get this email because this was the sign-in address of an opendesk account. We always send it, so you know about every change.",
+			Contact: s.Contact,
+		},
+	})
+}
+
+// maskEmail names an address without giving it away: the old mailbox may be read by
+// someone else by now.
+func maskEmail(email string) string {
+	at := strings.LastIndex(email, "@")
+	if at < 1 {
+		return "a new address"
+	}
+	_, n := utf8.DecodeRuneInString(email)
+	return email[:n] + "***" + email[at:]
 }
 
 // ResetPassword sends a password reset link.
@@ -155,6 +222,7 @@ const (
 	PasskeyRemoved     SecurityChange = "passkey_removed"
 	ProviderLinked     SecurityChange = "provider_linked"
 	ProviderUnlinked   SecurityChange = "provider_unlinked"
+	AddressClaimed     SecurityChange = "address_claimed"
 )
 
 // securityChanges are each change's subject and first line.
@@ -168,6 +236,7 @@ var securityChanges = map[SecurityChange][2]string{
 	PasskeyRemoved:     {"A passkey was removed", "A passkey was removed from your opendesk account. It can no longer be used to sign in."},
 	ProviderLinked:     {"A sign-in method was added", "A new way to sign in was linked to your opendesk account."},
 	ProviderUnlinked:   {"A sign-in method was removed", "A way to sign in was unlinked from your opendesk account. It can no longer be used to sign in."},
+	AddressClaimed:     {"Your email address was confirmed", "You signed in with a code sent to this address, which confirmed it. The password, passkeys and authenticator set before then were removed and every other session was signed out. Set a new password any time in your security settings."},
 }
 
 // SecurityNotice tells a person their sign-in settings changed. detail names what changed
@@ -191,6 +260,63 @@ func SecurityNotice(s Site, change SecurityChange, detail string) mailer.Mail {
 		Outro:     []string{"Not you? Reset your password at " + s.App("/forgot") + "."},
 		Footer: mailer.Footer{
 			Reason:  "You get this email because the security settings of your opendesk account changed. We always send it, so you know about every change.",
+			Contact: s.Contact,
+		},
+	})
+}
+
+// SignInCode carries the code and the link that sign someone in, or start their account.
+func SignInCode(s Site, code, link string) mailer.Mail {
+	return s.build(mailer.Email{
+		Subject:   code + " is your opendesk code",
+		Preheader: "Enter it where you are signing in, or use the button. It works for 10 minutes.",
+		Heading:   "Your sign-in code",
+		Intro:     []string{"Enter this code where you are signing in to opendesk."},
+		Code:      code,
+		Button:    &mailer.Button{Label: "Sign in without the code", URL: link},
+		Outro:     []string{"The code and the button work for 10 minutes and only once. opendesk never asks you for this code by phone, chat or email."},
+		Footer: mailer.Footer{
+			Reason:  "You get this email because someone entered this address to sign in to opendesk. If it was not you, ignore it and nothing happens.",
+			Contact: s.Contact,
+		},
+	})
+}
+
+// AgentCode carries the code someone reads to their AI agent to open a new account.
+func AgentCode(s Site, client, code, link string) mailer.Mail {
+	opens := "Sharing the code opens your account and a workspace, and lets the agent work with its tickets, contacts and articles."
+	if s.Contact != "" { // opendesk Cloud; a self-hosted instance has its operator's terms
+		opens += " By sharing it you agree to the terms at " + strings.TrimRight(s.SiteURL, "/") + "/terms."
+	}
+	return s.build(mailer.Email{
+		Subject:   code + " is the opendesk code for your agent",
+		Preheader: "Read it to your agent to open your account. It works for 10 minutes.",
+		Heading:   "Set up opendesk with your agent",
+		Intro:     []string{"An AI agent that calls itself " + client + " asked to open an opendesk account for this address. If you asked it to, read it this code."},
+		Code:      code,
+		Outro: []string{opens,
+			"Already use opendesk with another address? Approve the agent there instead: " + link,
+			"The code works for 10 minutes and only once."},
+		Footer: mailer.Footer{
+			Reason:  "You get this email because an AI agent entered this address to set up opendesk. If you did not ask for that, ignore it and nothing happens.",
+			Contact: s.Contact,
+		},
+	})
+}
+
+// AgentApproval asks the owner of an existing account to approve their agent in the app: a
+// code alone never opens an account that already exists.
+func AgentApproval(s Site, client, userCode, link string) mailer.Mail {
+	return s.build(mailer.Email{
+		Subject:   "Approve an AI agent on opendesk",
+		Preheader: "An agent asked to connect to your account. Check it and approve it in opendesk.",
+		Heading:   "An agent wants to connect",
+		Intro:     []string{"An AI agent that calls itself " + client + " asked to connect to your opendesk account. If you asked it to, check the request and approve it."},
+		Facts:     []mailer.Fact{{Label: "Agent", Value: client}, {Label: "Code it shows", Value: userCode}},
+		Button:    &mailer.Button{Label: "Review the request", URL: link},
+		Outro:     []string{"The request works for 10 minutes. Nothing is connected until you approve it."},
+		Footer: mailer.Footer{
+			Reason:  "You get this email because an AI agent entered this address to connect to opendesk. If you did not ask for that, ignore it and nothing happens.",
 			Contact: s.Contact,
 		},
 	})

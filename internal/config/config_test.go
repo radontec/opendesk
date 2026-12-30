@@ -185,6 +185,35 @@ func TestMemberDirectAdd(t *testing.T) {
 	}
 }
 
+func TestImportCopyLimit(t *testing.T) {
+	productionEnv(t)
+	limit := func() int64 {
+		t.Helper()
+		c, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.ImportCopyLimit()
+	}
+	if n := limit(); n != 5<<30 {
+		t.Errorf("self-host default %d", n)
+	}
+	t.Setenv("IMPORT_COPY_MAX_MB", "0")
+	if n := limit(); n != 0 {
+		t.Errorf("off: %d", n)
+	}
+	t.Setenv("IMPORT_COPY_MAX_MB", "200")
+	if n := limit(); n != 200<<20 {
+		t.Errorf("200 MB: %d", n)
+	}
+	t.Setenv("STRIPE_SECRET_KEY", "sk_test_x")
+	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_x")
+	t.Setenv("STRIPE_PRICE_PRO", "price_x")
+	if n := limit(); n != 0 {
+		t.Errorf("with billing: %d, want none whatever is set", n)
+	}
+}
+
 func TestHelpCenterURL(t *testing.T) {
 	cases := []struct {
 		c    Config

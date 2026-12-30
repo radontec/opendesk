@@ -330,6 +330,21 @@ identifies the account, including a subdirectory installation. Re-importing that
   unless an import started from it. The import's file is deleted when it completes, is canceled or
   undone, or by the sweep 30 days after the import last ran; until then a paused or failed import
   keeps it to resume. Deleting the workspace deletes both.
+- **Local copy (self-hosted only).** A Front import's first run keeps a copy of what it read, so a
+  resumed first run does not ask Front again: messages, comments, files, each email's header block and
+  contact notes, as Front sent them. It is not encrypted. It is kept under
+  `DATA_DIR/imports/<import id>`, files 0600 in 0700 directories, up to `IMPORT_COPY_MAX_MB` per import
+  (5120; `0` keeps none), and `opendesk-ctl backup` leaves it out. An instance with billing configured,
+  opendesk Cloud included, never writes one.
+  - Only whole, successful answers are kept. The account, inboxes, teammates and conversation lists are
+    always fetched, as is a listing page that links on to a next one. A file is known by its link on
+    Front, never by the short-lived storage link behind it, which is asked for again. A sync never uses
+    a copy.
+  - The copy never stops an import. At its limit nothing more is added; when the disk refuses it, it is
+    deleted and the import goes on without one. Either is one log line, with the import and the reason.
+  - It is deleted when the import completes, is canceled or undone. The hourly sweep deletes any copy
+    whose import is gone (its workspace was deleted) or can no longer resume: not running, paused or
+    failed, or without credentials, which go 30 days after the import last ran.
 - Audit: `import.started`, `import.synced`, `import.canceled`, `import.undone`,
   `import.credentials_removed` (source and account name only).
 

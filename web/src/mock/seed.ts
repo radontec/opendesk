@@ -217,6 +217,7 @@ export function defaultWidget(): WidgetSettings {
     offline_message: "",
     intro: "",
     chat_welcome: true,
+    talk_to_person: true,
     email_follow_up: true,
     attachments: true,
     attachment_types: [],
@@ -247,6 +248,10 @@ export function defaultAi(): AISettings {
     widget_blocked_topics: [],
     widget_monthly_cap_usd: 0,
     widget_collect_email: true,
+    widget_handoff_agent: true,
+    widget_handoff_visitor_request: true,
+    widget_handoff_needs_human: true,
+    widget_contact_hourly_limit: 5,
   };
 }
 

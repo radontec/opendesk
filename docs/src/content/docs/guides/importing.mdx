@@ -152,6 +152,8 @@ Every email keeps its original Message-ID, In-Reply-To and References, so a cust
 
 Front's API is read at most 60 requests a minute, so a large account takes a while. Bringing over what changed reads Front's events feed; if the token cannot read events, the import walks each inbox from its newest conversations instead.
 
+On a self-hosted instance the first import keeps a copy of what it has read from Front on your server, so if it stops partway (a restart, a pause, Front not answering), it goes on from that copy and does not ask Front for the same messages and files again. See [Self-hosting](#self-hosting) for what it holds and how long. opendesk Cloud keeps no copy. Bringing over what changed always reads Front as it is now.
+
 </TabItem>
 <TabItem label="FreeScout">
 
@@ -324,6 +326,10 @@ A ticket your team has written on since the import stays, with everything on it,
 ## Self-hosting
 
 Imports work the same on a self-host, with nothing to configure. Your server reads the source over https, so it needs outbound access to the product's API: `<subdomain>.zendesk.com`, `api.helpscout.net` and `docsapi.helpscout.net`, `<domain>.freshdesk.com`, or `api.intercom.io` (`api.eu.intercom.io`, `api.au.intercom.io`), and to the hosts their attachments are stored on. Imported attachments go to your [storage](/self-hosting/storage/) like any other, with no limit on how many files or how much comes over, only the 25 MB of any one file.
+
+A Front import's first run keeps a copy of what it read under `DATA_DIR/imports`, to resume from: messages, comments, files, email headers and contact notes. The copy is **not encrypted**; only the user opendesk runs as can read it. It takes at most 5 GB per import (`IMPORT_COPY_MAX_MB` changes that, and `0` turns the copy off), and if the disk is full or cannot be written the import goes on without it.
+
+The copy is deleted when the import completes, is canceled or undone. An import that stays paused or failed keeps it for 30 days after it last ran, and a deleted workspace's copy goes within the hour. `opendesk-ctl backup` leaves it out: after a restore, a running import reads Front again.
 
 The API for imports is in [the contract](https://github.com/useopendesk/opendesk/blob/main/contracts/imports.md), and its progress arrives as [`import.updated` events](/api/events/).
 

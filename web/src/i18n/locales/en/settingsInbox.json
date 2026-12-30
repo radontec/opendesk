@@ -643,6 +643,25 @@
         }
       }
     },
+    "hold": {
+      "label": "Wait before notifying",
+      "hint": "Gives rules, automations and teammates time to sort new mail first. A ticket marked spam, solved or given a quiet label while it waits is not announced.",
+      "custom": "{{seconds}} seconds",
+      "options": {
+        "0": "Don't wait",
+        "30": "30 seconds",
+        "60": "1 minute",
+        "120": "2 minutes",
+        "300": "5 minutes",
+        "600": "10 minutes",
+        "900": "15 minutes"
+      }
+    },
+    "quiet": {
+      "label": "Quiet labels",
+      "hint": "A new ticket with one of these labels is not announced.",
+      "placeholder": "No labels"
+    },
     "followUpTitle": "Follow-ups of closed tickets",
     "followUpHint": "An email that answers a closed ticket opens a new ticket, linked to the closed one.",
     "followUp": {
