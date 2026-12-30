@@ -78,8 +78,8 @@ func collabTools() []*tool {
 			Name: "send_collab_draft", Title: "Send a mail draft", Scopes: []string{auth.ScopeCollabSend},
 			Offer:       func(p *auth.Principal) bool { return p.Kind == auth.KindAPIKey },
 			Destructive: true, OpenWorld: true,
-			Description: "Send one saved version of a mail draft from an account this key may send from. The person is shown the whole email in their app and asked first, " +
-				"so call this once they want it sent, without asking them twice. When their app cannot ask, nothing is sent and you get a link where they press Send themselves. " +
+			Description: "Send one saved version of a mail draft from an account this key may send from. The person is asked in their app first. " +
+				"Before you call this, write the whole email in the chat, since some apps fold a long question. Then call it without asking them yourself. When their app cannot ask, nothing is sent and you get a link where they press Send themselves. " +
 				"If they say no, leave the draft and do not ask again unless they bring it up. Never repeat a send whose outcome is unknown.",
 			Schema: obj(map[string]any{"draft_id": str("Saved draft id."), "draft_version": str("Saved revision shown by the draft tool or conversation.")}, "draft_id", "draft_version"),
 			Run:    sendCollabDraft,

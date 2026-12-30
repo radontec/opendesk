@@ -956,8 +956,10 @@ they already have open: they never sign in to opendesk to approve a mail.
   `send_account_ids`. It grants no reads, no edits and none of the composer's send routes.
 - **The question**: the MCP tool `send_collab_draft` takes `draft_id` and `draft_version`, never
   recipients or text. Its first call answers with a question (contracts/agent.md "Asking the
-  person") that shows the saved draft: From, To, Cc, Bcc, subject, file names, where its links go
-  when the text does not say, and the text (3,000 characters, then how many more there are).
+  person") that shows the saved draft. Clients may fold it after three lines, so those are the
+  recipients (counted when there are several, Cc and Bcc marked), the subject and sender, and the
+  file names with where links go when the text does not say. Then the text: 3,000 characters and how
+  many more there are. The agent writes the mail in the chat first.
   Yes sends that version. No, or closing the question, leaves the draft.
 - **A client that cannot ask** gets `outcome: "ask_in_mail"` with `open_url`, the draft in Mail,
   where the person presses Send. Nothing is sent.

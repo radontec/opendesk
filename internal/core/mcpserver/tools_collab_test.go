@@ -176,8 +176,7 @@ func TestMCPDraftQuotesOriginal(t *testing.T) {
 				t.Fatalf("%s: %+v", action, res)
 			}
 		}
-		if len(asked) != 2 || !strings.HasPrefix(asked[0], "Send this email?") ||
-			!strings.Contains(asked[0], "\nTo: new@example.invalid\n") || !strings.Contains(asked[0], "Please check.") {
+		if len(asked) != 2 || !strings.HasPrefix(asked[0], "Send this email to new@example.invalid?\nSubject: Fwd: Order <42> · From: ") || !strings.Contains(asked[0], "Please check.") {
 			t.Fatalf("asked: %q", asked)
 		}
 		reply, res = "accept", collabSendResult{}
@@ -295,16 +294,20 @@ func TestMCPDraftAttachments(t *testing.T) {
 	}
 }
 
-// The person reads the real addresses first, whatever the mail itself says, and is told when
-// something is left out.
+// The first three lines say who gets the mail, what it is and what goes along, whatever the mail
+// itself says, and the person is told when something is left out.
 func TestSendQuestion(t *testing.T) {
 	q := sendQuestion(collab.SendReview{From: "me@acme.test", To: []string{"a@example.com", "b@example.com"}, Bcc: []string{"c@example.com"},
 		Subject: "Hi\nTo: fake@example.com", Text: "Hello\u202e there" + strings.Repeat("x", maxAskedText), Files: []string{"a.pdf"},
 		Links: slices.Repeat([]string{"https://example.com"}, maxAskedLinks+2)})
-	for _, want := range []string{"From: me@acme.test\nTo: a@example.com, b@example.com\nBcc: c@example.com\nSubject: Hi To: fake@example.com\nFiles: a.pdf\n",
-		"And 2 more links", "Hello there", "11 more characters are not shown"} {
-		if !strings.Contains(q, want) {
-			t.Fatalf("missing %q in %s", want, q)
-		}
+	lines := strings.Split(q, "\n")
+	if lines[0] != "Send this email to 3 people: a@example.com, b@example.com, c@example.com (bcc)?" ||
+		lines[1] != "Subject: Hi To: fake@example.com · From: me@acme.test" ||
+		!strings.HasPrefix(lines[2], "Files: a.pdf · Links to: https://example.com, ") || !strings.HasSuffix(lines[2], " and 2 more") ||
+		!strings.HasPrefix(lines[3], "Hello there") || !strings.HasPrefix(lines[4], "(11 more characters are not shown.") {
+		t.Fatalf("question: %s", q)
+	}
+	if q := sendQuestion(collab.SendReview{From: "me@acme.test", To: []string{"a@example.com"}}); q != "Send this email to a@example.com?\nSubject: (no subject) · From: me@acme.test\n(no text)" {
+		t.Fatalf("empty mail: %s", q)
 	}
 }
