@@ -347,11 +347,6 @@
     "replyToName": "Reply to {{name}}"
   },
   "composer": {
-    "reviewSend": "Review MCP send",
-    "approvalHint": "Allow one send of this saved version within 15 minutes. Saving changes cancels approval.",
-    "approveKey": "Approve for {{key}}",
-    "approved": "Approved for one send",
-    "approvalFailed": "Could not approve this draft",
     "to": "To",
     "cc": "Cc",
     "bcc": "Bcc",

@@ -484,10 +484,6 @@ func (s *svc) registerAPIKeys(api huma.API) {
 					}
 				}
 				if !slices.Equal(sendBefore, sendAccounts) {
-					if _, err := tx.Exec(ctx, `UPDATE collab_draft_sends SET api_key_id = NULL, approved_by = NULL, approved_at = NULL
-                        WHERE workspace_id = $1 AND api_key_id = $2 AND NOT (account_id = ANY($3))`, p.WorkspaceID, id, sendAccounts); err != nil {
-						return err
-					}
 					if err := audit.Log(ctx, tx, p, p.WorkspaceID, "api_key.send_accounts_changed", "api_key", &id,
 						map[string]any{"name": k.Name, "from": sendBefore, "to": sendAccounts}); err != nil {
 						return err

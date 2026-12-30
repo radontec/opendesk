@@ -166,8 +166,8 @@
     },
     "notes": "Ajouter des notes",
     "draft": "Préparer des réponses et des transferts",
-    "send": "Envoyer les brouillons approuvés",
-    "sendHint": "Choisissez les comptes autorisés pour l’envoi. Approuvez chaque brouillon enregistré dans Mail.",
+    "send": "Envoyer des e-mails après votre accord",
+    "sendHint": "Choisissez les comptes autorisés pour l’envoi. Votre application d’IA vous montre chaque e-mail et ne l’envoie qu’après votre accord.",
     "organize": {
       "label": "Trier les e-mails",
       "accounts": "Comptes de messagerie",
@@ -204,7 +204,7 @@
         "read": "lecture seule",
         "subscribe": "événements en direct (abonnement)",
         "draft": "brouillons en votre nom",
-        "send": "Envoyer les brouillons approuvés",
+        "send": "envoie des e-mails après votre accord",
         "organize": "trie les e-mails",
         "notes": "ajoute des notes internes",
         "draftOrganize": "rédige des brouillons et trie les e-mails"

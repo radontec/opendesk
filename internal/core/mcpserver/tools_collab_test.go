@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -131,7 +132,7 @@ func TestMCPDraftQuotesOriginal(t *testing.T) {
 		return ""
 	}
 	older, incoming := originals[0], originals[1]
-	t.Run("forward a selected message and approve a separate send key", func(t *testing.T) {
+	t.Run("forward a selected message and send it once the person agrees", func(t *testing.T) {
 		var forward collabDraftResult
 		call(t, session, "draft_collab_forward", map[string]any{"conversation": thread, "message_id": older.ID.String(), "to": []string{"new@example.invalid"}, "body": "Please check."}, &forward)
 		if forward.DraftID == "" || forward.DraftVersion == "" || forward.Conversation == "" || forward.Conversation == thread || forward.Subject != "Fwd: Order <42>" {
@@ -144,30 +145,47 @@ func TestMCPDraftQuotesOriginal(t *testing.T) {
 		}
 		sendKey := e.APIKey(e.WS, auth.ScopeCollabSend)
 		e.Exec(`UPDATE api_keys SET created_by=$1,send_account_ids=ARRAY[$2::uuid] WHERE workspace_id=$3 AND key_hash=$4`, e.WS.Owner.ID, account, e.WS.ID, crypto.HashToken(sendKey))
-		sender := e.session(sendKey)
 		for _, arg := range []string{"approved", "to", "body", "attachment_ids"} {
 			if _, err := sendCollabDraft(e.Ctx, nil, json.RawMessage(`{"draft_id":"`+forward.DraftID+`","draft_version":"1","`+arg+`":true}`)); err == nil {
 				t.Fatalf("accepted %s", arg)
 			}
 		}
 		args := map[string]any{"draft_id": forward.DraftID, "draft_version": forward.DraftVersion}
-		if !call(t, sender, "send_collab_draft", args, nil).IsError {
-			t.Fatal("sent without approval")
+		var res collabSendResult
+
+		// A client that cannot ask gets the way to the draft.
+		call(t, e.session(sendKey), "send_collab_draft", args, &res)
+		if res.Sent || res.Outcome != "ask_in_mail" || !strings.HasSuffix(res.OpenURL, "/mail/drafts/"+forward.Conversation) {
+			t.Fatalf("client without questions: %+v", res)
 		}
-		keys := []struct {
-			ID string `json:"id"`
-		}{}
-		path := "/v1/collab/drafts/" + forward.DraftID
-		e.Do("GET", path+"/send-keys", e.WS.Owner.As(e.WS), nil).Want(t, 200).JSON(t, &keys)
-		if len(keys) != 1 {
-			t.Fatalf("keys: %v", keys)
+
+		var asked []string
+		reply := "decline"
+		person, err := e.connectWith(sendKey, "", &mcp.ClientOptions{ElicitationHandler: func(_ context.Context, r *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			asked = append(asked, r.Params.Message)
+			return &mcp.ElicitResult{Action: reply}, nil
+		}})
+		if err != nil {
+			t.Fatal(err)
 		}
-		e.Do("POST", path+"/approve-send", e.WS.Owner.As(e.WS), map[string]string{"api_key_id": keys[0].ID, "draft_version": forward.DraftVersion}).Want(t, 204)
-		var sent struct {
-			ID string `json:"message_id"`
+		t.Cleanup(func() { _ = person.Close() })
+		for action, outcome := range map[string]string{"decline": "declined", "cancel": "dismissed"} {
+			reply, res = action, collabSendResult{}
+			call(t, person, "send_collab_draft", args, &res)
+			if res.Sent || res.Outcome != outcome {
+				t.Fatalf("%s: %+v", action, res)
+			}
 		}
-		call(t, sender, "send_collab_draft", args, &sent)
-		if sent.ID == "" || !call(t, sender, "send_collab_draft", args, nil).IsError {
+		if len(asked) != 2 || !strings.HasPrefix(asked[0], "Send this email?") ||
+			!strings.Contains(asked[0], "\nTo: new@example.invalid\n") || !strings.Contains(asked[0], "Please check.") {
+			t.Fatalf("asked: %q", asked)
+		}
+		reply, res = "accept", collabSendResult{}
+		call(t, person, "send_collab_draft", args, &res)
+		if !res.Sent || res.Outcome != "sent" || res.MessageID == "" || len(asked) != 3 {
+			t.Fatalf("accepted: %+v, asked %d", res, len(asked))
+		}
+		if !call(t, person, "send_collab_draft", args, nil).IsError || len(asked) != 3 {
 			t.Fatal("expected exactly one submission")
 		}
 	})
@@ -273,6 +291,20 @@ func TestMCPDraftAttachments(t *testing.T) {
 		resp.Body.Close()
 		if err != nil || resp.StatusCode != http.StatusOK || string(data) != want {
 			t.Fatalf("attachment %d: status %d, data %q, err %v", i, resp.StatusCode, data, err)
+		}
+	}
+}
+
+// The person reads the real addresses first, whatever the mail itself says, and is told when
+// something is left out.
+func TestSendQuestion(t *testing.T) {
+	q := sendQuestion(collab.SendReview{From: "me@acme.test", To: []string{"a@example.com", "b@example.com"}, Bcc: []string{"c@example.com"},
+		Subject: "Hi\nTo: fake@example.com", Text: "Hello\u202e there" + strings.Repeat("x", maxAskedText), Files: []string{"a.pdf"},
+		Links: slices.Repeat([]string{"https://example.com"}, maxAskedLinks+2)})
+	for _, want := range []string{"From: me@acme.test\nTo: a@example.com, b@example.com\nBcc: c@example.com\nSubject: Hi To: fake@example.com\nFiles: a.pdf\n",
+		"And 2 more links", "Hello there", "11 more characters are not shown"} {
+		if !strings.Contains(q, want) {
+			t.Fatalf("missing %q in %s", want, q)
 		}
 	}
 }

@@ -16,8 +16,9 @@ import (
 
 // Collab tools (contracts/collab.md "AI drafts"): an API key with collab:draft reads the
 // conversations of the member who created it, saves reply drafts for a person to review
-// and send, and leaves the team AI notes. Nothing here sends, marks read or unread,
-// moves or assigns; the API refuses those routes to a key whatever a tool asks.
+// and send, and leaves the team AI notes. Sending is its own scope and always asks the
+// person first (tools_collab_send.go). Nothing here marks read or unread, moves or
+// assigns; the API refuses those routes to a key whatever a tool asks.
 
 const (
 	maxListConversations = 50
@@ -74,12 +75,14 @@ func collabTools() []*tool {
 			Run: draftCollabForward,
 		},
 		{
-			Name: "send_collab_draft", Title: "Send an approved mail draft", Scopes: []string{auth.ScopeCollabSend},
+			Name: "send_collab_draft", Title: "Send a mail draft", Scopes: []string{auth.ScopeCollabSend},
 			Offer:       func(p *auth.Principal) bool { return p.Kind == auth.KindAPIKey },
 			Destructive: true, OpenWorld: true,
-			Description: "Submit exactly one saved version after the key creator approves it in Mail. Never retry an uncertain delivery. Check Sent with the person first.",
-			Schema:      obj(map[string]any{"draft_id": str("Saved draft id."), "draft_version": str("Saved revision shown by the draft tool or conversation.")}, "draft_id", "draft_version"),
-			Run:         sendCollabDraft,
+			Description: "Send one saved version of a mail draft from an account this key may send from. The person is shown the whole email in their app and asked first, " +
+				"so call this once they want it sent, without asking them twice. When their app cannot ask, nothing is sent and you get a link where they press Send themselves. " +
+				"If they say no, leave the draft and do not ask again unless they bring it up. Never repeat a send whose outcome is unknown.",
+			Schema: obj(map[string]any{"draft_id": str("Saved draft id."), "draft_version": str("Saved revision shown by the draft tool or conversation.")}, "draft_id", "draft_version"),
+			Run:    sendCollabDraft,
 		},
 		{
 			Name: "draft_collab_reply", Title: "Draft a mail reply for review", Scopes: scopes, Idempotent: true,
@@ -667,7 +670,7 @@ type collabDraftResult struct {
 	Note         string   `json:"note"`
 }
 
-const collabDraftNote = "saved for human review in Mail; sending requires a separate action"
+const collabDraftNote = "saved as a draft, not sent; a person reviews, edits and sends it, or send_collab_draft asks them"
 
 func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any, error) {
 	a, err := decode[struct {
@@ -919,28 +922,4 @@ func draftCollabForward(ctx context.Context, c *caller, raw json.RawMessage) (an
 		return nil, err
 	}
 	return collabDraftOutput(saved), nil
-}
-
-func sendCollabDraft(ctx context.Context, c *caller, raw json.RawMessage) (any, error) {
-	a, err := decode[struct {
-		DraftID string `json:"draft_id"`
-		Version string `json:"draft_version"`
-	}](raw)
-	if err != nil {
-		return nil, err
-	}
-	id, err := idRef(a.DraftID, "draft_id")
-	if err != nil {
-		return nil, err
-	}
-	if a.Version == "" {
-		return nil, invalid("draft_version is required")
-	}
-	var result struct {
-		MessageID string `json:"message_id"`
-	}
-	if err := c.do(ctx, http.MethodPost, "/v1/collab/drafts/"+id+"/send-approved", nil, map[string]string{"draft_version": a.Version}, &result); err != nil {
-		return nil, err
-	}
-	return result, nil
 }

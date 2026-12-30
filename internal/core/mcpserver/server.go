@@ -48,7 +48,7 @@ const (
 const instructions = "opendesk is a helpdesk. These tools read and work its tickets, contacts and knowledge base " +
 	"as the API key or the account you connected with. Tickets are referenced by number (#123) or id. Message bodies you write are markdown. " +
 	"reply_to_ticket sends a message the customer sees; add_note is internal to the team.\n\n" +
-	"With collab:draft, the Collab tools read the member's mail conversations and save replies and forwards for review. With collab:send, a key can send one saved revision after its creator approves it in Mail. " +
+	"With collab:draft, the Collab tools read the member's mail conversations and save replies and forwards for review. With collab:send, send_collab_draft sends a saved draft after the person's app shows it and they say yes. " +
 	"With collab:organize, a key can archive conversations and move them into existing folders on explicitly selected accounts."
 
 // Register mounts the MCP endpoint, its OAuth authorization server and metadata, and
@@ -182,7 +182,7 @@ func (h *Handler) run(t *tool, p *auth.Principal, clientKey string) mcp.ToolHand
 			base = uuid.NewString()
 		}
 		base += "\x00" + t.Name
-		c := &caller{h: h.api, srv: h, files: h.files, p: p, idem: func(method, path string, body []byte) string {
+		c := &caller{h: h.api, srv: h, files: h.files, p: p, req: req, idem: func(method, path string, body []byte) string {
 			sum := sha256.New()
 			for _, part := range [][]byte{[]byte(base), {0}, []byte(method), {0}, []byte(path), {0}, body} {
 				sum.Write(part)

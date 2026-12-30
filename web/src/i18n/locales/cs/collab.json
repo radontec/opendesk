@@ -382,11 +382,6 @@
     "replyToName": "Odpovědět: {{name}}"
   },
   "composer": {
-    "reviewSend": "Zkontrolovat odeslání přes MCP",
-    "approvalHint": "Povolte jedno odeslání této verze během 15 minut. Uložení změn zruší schválení.",
-    "approveKey": "Povolit pro {{key}}",
-    "approved": "Jedno odeslání povoleno",
-    "approvalFailed": "Koncept nelze schválit",
     "draftChanged": "Tento koncept se změnil nebo byl odstraněn. Než konverzaci zavřete a znovu otevřete, zkopírujte si své změny.",
     "discardEdits": "Zahodit mé změny",
     "discardEditsConfirm": "Zahodit neuložené změny? Uložený koncept týmu zůstane beze změny.",

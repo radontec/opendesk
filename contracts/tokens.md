@@ -14,6 +14,7 @@ and a consumer accepts exactly one purpose. `exp` is required.
 | `passkey_login` | `POST /v1/auth/passkey/login/begin` | 5 min | `POST /v1/auth/passkey/login/finish` |
 | `passkey_register` | `POST /v1/me/passkeys/register/begin` | 5 min | `POST /v1/me/passkeys/register/finish` |
 | `assistant_approval` | a Ollie run's `approval` event | 15 min | `POST /v1/assistant/actions/{id}/decision` |
+| `mail_send` | the MCP tool `send_collab_draft`, with its question (contracts/collab.md) | 15 min | `POST /v1/collab/drafts/{id}/send-confirmed`, from that tool only |
 | `mcp_access` | `POST /oauth/token` (MCP OAuth, `contracts/agent.md`) | 1 h | the MCP server, `{API_URL}/mcp` (Bearer), when `aud` is the MCP resource |
 | `notification_unsubscribe` | notification emails (`contracts/api.md` "Notification preferences and emails") | 90 days | `POST /v1/notifications/unsubscribe` and `/unsubscribe/one-click` |
 | `admin_mfa` | `POST /v1/admin/auth/login` (contracts/admin.md) | 5 min | `POST /v1/admin/auth/mfa` |
@@ -35,6 +36,10 @@ and a consumer accepts exactly one purpose. `exp` is required.
 { "purpose": "passkey_login", "jti": "<uuid>", "iat": 0, "exp": 0 }
 { "purpose": "passkey_register", "sub": "<user_id>", "sid": "<session_id>", "jti": "<uuid>", "iat": 0, "exp": 0 }
 { "purpose": "assistant_approval", "sub": "<user_id>", "sid": "<session_id>", "wid": "<workspace_id>", "jti": "<action_id>", "iat": 0, "exp": 0 }
+
+// mail_send: one version of one mail draft, for the API key that asked. Works once: the version is
+// marked submitted before the provider is called.
+{ "purpose": "mail_send", "sub": "<api_key_id>", "wid": "<workspace_id>", "jti": "<draft_id>", "data": { "version": "..." }, "iat": 0, "exp": 0 }
 
 // admin: an instance admin panel session (contracts/admin.md); never accepted by app routes,
 // and an access token is never accepted by /v1/admin/*.

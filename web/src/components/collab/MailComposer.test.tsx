@@ -132,24 +132,6 @@ describe("Send after the draft is saved", () => {
     return { update, sendDraft, onSent, type, clickSend, settle, discard, finishSave: () => act(async () => finishSave()) };
   }
 
-  it("approves only the displayed saved revision for a named key without sending", async () => {
-    vi.spyOn(api.collab.drafts, "sendKeys").mockResolvedValue([{ id: "key1", name: "Review bot", prefix: "sample" }]);
-    const approve = vi.spyOn(api.collab.drafts, "approveSend").mockResolvedValue(undefined);
-    const { sendDraft } = await open({ undoSeconds: 0 });
-    await act(async () => {
-      qc.setQueryData(qk.mailThread("th1"), { messages: [{ ...savedDraft, draft: true, bcc: [{ email: "copy@example.invalid" }], attachments: [{ id: "1", filename: "report.txt", size: 12 }] }] });
-      await vi.advanceTimersByTimeAsync(10);
-    });
-    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Review MCP send"]')!.click());
-    const dialog = document.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).toContain("copy@example.invalid");
-    expect(dialog.textContent).toContain("report.txt");
-    expect(approve).not.toHaveBeenCalled();
-    await act(async () => [...dialog.querySelectorAll("button")].find((b) => b.textContent?.includes("Review bot"))!.click());
-    expect(approve).toHaveBeenCalledWith("d1", "v2", "key1");
-    expect(sendDraft).not.toHaveBeenCalled();
-  });
-
   it.each(["edited", "removed"])("stops autosave when the open draft is %s live and keeps my text", async (event) => {
     const { update, sendDraft, type, clickSend } = await open({ undoSeconds: 0 });
     const refresh = (messages: MailMessage[]) => act(async () => {

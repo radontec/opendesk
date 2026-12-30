@@ -363,11 +363,6 @@
     "replyToName": "Responder a {{name}}"
   },
   "composer": {
-    "reviewSend": "Revisar envío por MCP",
-    "approvalHint": "Permite un envío de esta versión en 15 minutos. Guardar cambios cancela la aprobación.",
-    "approveKey": "Autorizar a {{key}}",
-    "approved": "Se autorizó un envío",
-    "approvalFailed": "No se pudo aprobar el borrador",
     "draftChanged": "Este borrador ha cambiado o se ha eliminado. Copia tus cambios antes de cerrar y volver a abrir la conversación.",
     "discardEdits": "Descartar mis cambios",
     "discardEditsConfirm": "¿Descartar tus cambios sin guardar? El borrador guardado del equipo se conservará.",

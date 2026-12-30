@@ -86,7 +86,7 @@ type messageBody struct {
 
 func (s *service) registerDraftRoutes(api huma.API) {
 	s.registerTyping(api)
-	s.registerDraftApprovals(api)
+	s.registerClientSends(api)
 	collabOp(api, huma.Operation{OperationID: "upload-collab-draft-attachment", Method: http.MethodPost, Path: "/v1/collab/draft-attachments",
 		Summary: "Upload a file for an AI reply draft", DefaultStatus: http.StatusCreated, MaxBodyBytes: hd.MaxAttachmentUploadBody,
 		Middlewares: huma.Middlewares{hd.LimitAttachmentUploadBody(api)}},
@@ -287,13 +287,12 @@ func (s *service) registerDraftRoutes(api huma.API) {
 			}
 			defer unlock()
 			// A provider timeout can leave the attempted revision open in another composer.
-			var attempted bool
-			if err := s.d.DB.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM collab_draft_sends
-                WHERE workspace_id = $1 AND draft_id = $2 AND attempted_at IS NOT NULL)`, p.WorkspaceID, m.ID).Scan(&attempted); err != nil {
+			attempted, err := s.sendAttempted(ctx, m)
+			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
 			if attempted {
-				return nil, httpx.E(409, "draft_send_attempted", "Check Sent before saving a new version. This draft was already submitted for delivery.")
+				return nil, errSendAttempted
 			}
 			snoozeUntil, err := sendSnoozeTime(a, in.SnoozeUntil)
 			if err != nil {
@@ -437,6 +436,8 @@ func (s *service) loadDraft(ctx context.Context, p *auth.Principal, rawID string
 // draftLockWait leaves time to return a busy response within the HTTP request deadline.
 const draftLockWait = 20 * time.Second
 
+var errDraftChanged = httpx.E(409, "draft_changed", "This draft has changed. Review the saved draft before continuing.")
+
 var errDraftBusy = httpx.E(409, "draft_busy", "This draft is being changed by someone else. Try again in a moment.")
 
 // lockDraft is loadDraft for a change: saves, sends and discards of one draft run one at
@@ -475,7 +476,7 @@ func (s *service) lockDraft(ctx context.Context, p *auth.Principal, rawID, versi
 	}
 	m, a, t, err := s.loadDraft(ctx, p, rawID)
 	if err == nil && version != "" && version != draftVersion(m.CreatedAt) {
-		err = httpx.E(409, "draft_changed", "This draft has changed. Review the saved draft before continuing.")
+		err = errDraftChanged
 	}
 	if err == nil && replyAfter != "" {
 		err = guardReply(ctx, tx, p.WorkspaceID, t.ID, replyAfter)

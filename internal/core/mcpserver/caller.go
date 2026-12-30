@@ -14,6 +14,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/useopendesk/opendesk/internal/auth"
 	"github.com/useopendesk/opendesk/internal/idempotency"
@@ -29,6 +30,8 @@ type caller struct {
 	// files downloads a file a tool names by URL.
 	files *fileFetcher
 	p     *auth.Principal
+	// req is the tool call, for a tool that asks the person (ask.go).
+	req *mcp.CallToolRequest
 	// idem derives the Idempotency-Key of a write from its route and body.
 	idem func(method, path string, body []byte) string
 	// names caches team and brand names for the tool call.

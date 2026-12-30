@@ -938,7 +938,7 @@ Any AI client, whatever model runs it (local or hosted), may draft replies and f
   as it was then (shown "AI draft by <name>"). A person who saves the draft takes it over:
   `drafted_by_ai` goes and the key can no longer save it, even when the two save at the same
   moment: changes to a draft take turns, and the key is checked when its turn comes, before the
-  provider is called, so its save never replaces a person's. Sending requires a person in Mail or a separate one-use approval below. Each save by a key is audit-logged (`collab.ai_draft_saved`, actor the member,
+  provider is called, so its save never replaces a person's. Sending is a person's, from the composer or by saying yes in their AI client ("Sending from an AI client"). Each save by a key is audit-logged (`collab.ai_draft_saved`, actor the member,
   `actor: "ai"` with the key).
 - **MCP tools** (contracts/agent.md): `list_collab_conversations`, `get_collab_conversation`,
   `upload_collab_attachment`, `draft_collab_reply`, `draft_collab_forward`, `claim_collab_conversation`, `release_collab_conversation`,
@@ -947,23 +947,34 @@ Any AI client, whatever model runs it (local or hosted), may draft replies and f
   conversation with only outgoing mail, the latest sent message) and passes `include_quote` to
   the routes above, so its drafts carry the same quote as a REST client's.
 
-### Approved draft sends
+### Sending from an AI client
 
-The independent API-key scope `collab:send` defaults off and requires explicit `send_account_ids`.
-It grants no conversation reads, edits or access to the regular send routes. A draft saved
-through OpenDesk retains its MIME in the same storage as drafts with files. Replacing or
-removing the draft deletes its approval record in the same transaction.
+A key with `collab:send` sends saved drafts, and the person is asked about each one in the AI app
+they already have open: they never sign in to opendesk to approve a mail.
 
-- `GET /v1/collab/drafts/{id}/send-keys` lists the signed-in member’s own eligible keys.
-- `POST /v1/collab/drafts/{id}/approve-send` takes `api_key_id` and `draft_version` from the composer.
-  Only the key creator, signed in as an agent or above with account access, can grant one send for 15 minutes.
-- `POST /v1/collab/drafts/{id}/send-approved` takes only `draft_version` from the approved key.
-  Under the draft lock the server verifies the saved fields and exact MIME including attachments,
-  sender identity, current key, membership and account access. The attempt commits before
-  submission and survives a timeout or storage failure. A stale or consumed approval returns
-  409 while the draft remains. A web send of an already attempted version also returns 409. A successful send returns `message_id` and removes the draft.
-  Delivery submits the verified bytes through the provider’s direct send path with its size limits.
-  The provider draft is removed on a best-effort basis. Approval and attempt are audited by id.
+- **Credential**: `collab:send` is for API keys only, in no preset, and needs its own
+  `send_account_ids`. It grants no reads, no edits and none of the composer's send routes.
+- **The question**: the MCP tool `send_collab_draft` takes `draft_id` and `draft_version`, never
+  recipients or text. Its first call answers with a question (contracts/agent.md "Asking the
+  person") that shows the saved draft: From, To, Cc, Bcc, subject, file names, where its links go
+  when the text does not say, and the text (3,000 characters, then how many more there are).
+  Yes sends that version. No, or closing the question, leaves the draft.
+- **A client that cannot ask** gets `outcome: "ask_in_mail"` with `open_url`, the draft in Mail,
+  where the person presses Send. Nothing is sent.
+- **What a yes is worth**: the question carries a `mail_send` token (contracts/tokens.md) for this
+  key, draft and version, valid for 15 minutes. Saving the draft again makes a new version, so an
+  earlier yes no longer counts. The AI app is what shows the question and passes on the answer.
+- **Routes**: `POST /v1/collab/drafts/{id}/send-review` (`{draft_version}` → `SendReview`) and
+  `POST /v1/collab/drafts/{id}/send-confirmed` (`{confirmation}` → `{message_id}`) answer only the
+  tool. The same key calling them, over HTTP or through the API bridge, gets `403 ask_first`.
+- **One submission**: under the draft lock the server checks the key, the member's role, account
+  visibility, the sender, the saved fields and the stored MIME, and stores the attempt before it
+  calls the provider. A version is submitted once, whatever happens next: after a timeout the
+  tool answers `outcome: "unknown"`, and sending that version again, here or in Mail, is
+  `409 draft_send_attempted` until somebody saves a new one.
+- The provider gets the stored bytes through its direct send, with its size limits; its own copy of
+  the draft is removed when it can be. A draft written elsewhere has to be saved in opendesk first
+  (`409 draft_not_sendable`). Audited as `collab.ai_client_sent`.
 
 ### Mail organization
 

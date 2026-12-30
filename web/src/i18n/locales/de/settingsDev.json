@@ -165,8 +165,8 @@
     },
     "notes": "Notizen hinzufügen",
     "draft": "Antworten und Weiterleitungen entwerfen",
-    "send": "Freigegebene Entwürfe senden",
-    "sendHint": "Wählen Sie die Postfächer für den Versand aus. Geben Sie jeden gespeicherten Entwurf einzeln in Mail frei.",
+    "send": "E-Mails nach Rückfrage senden",
+    "sendHint": "Wählen Sie die Postfächer für den Versand aus. Ihre KI-App zeigt Ihnen jede E-Mail und sendet sie erst, wenn Sie zustimmen.",
     "organize": {
       "label": "E-Mails sortieren",
       "accounts": "Mailkonten",
@@ -203,7 +203,7 @@
         "read": "nur lesen",
         "subscribe": "Live-Ereignisse (abonnieren)",
         "draft": "entwirft Antworten in Ihrem Namen",
-        "send": "Freigegebene Entwürfe senden",
+        "send": "sendet E-Mails nach Rückfrage",
         "organize": "sortiert E-Mails",
         "notes": "fügt interne Notizen hinzu",
         "draftOrganize": "entwirft Antworten und sortiert E-Mails"

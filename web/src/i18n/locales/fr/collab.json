@@ -353,11 +353,6 @@
     "replyToName": "Répondre à {{name}}"
   },
   "composer": {
-    "reviewSend": "Vérifier l’envoi MCP",
-    "approvalHint": "Autorisez un seul envoi de cette version sous 15 minutes. Toute modification enregistrée annule l’autorisation.",
-    "approveKey": "Autoriser {{key}}",
-    "approved": "Envoi unique autorisé",
-    "approvalFailed": "Approbation du brouillon impossible",
     "draftChanged": "Ce brouillon a été modifié ou supprimé. Copiez vos modifications avant de fermer et de rouvrir la conversation.",
     "discardEdits": "Abandonner mes modifications",
     "discardEditsConfirm": "Abandonner vos modifications non enregistrées ? Le brouillon enregistré par l’équipe sera conservé.",

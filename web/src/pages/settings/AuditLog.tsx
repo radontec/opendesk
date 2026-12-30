@@ -163,6 +163,7 @@ const verbs: Record<string, string> = {
   "collab.account_disconnected": "disconnected a mail account",
   "collab.thread_shared": "shared a conversation",
   "collab.thread_assigned": "assigned a conversation",
+  "collab.ai_client_sent": "sent a mail from an AI client",
   "support_channel.connected": "connected a support channel",
   "support_channel.disconnected": "disconnected a support channel",
   "support_channel.destination_created": "added a support channel destination",

@@ -192,29 +192,36 @@ Give each contact and company the id your own system uses as its `external_id`. 
 
 Creating a contact whose email or `external_id` another contact already has, or a company whose domain or `external_id` is taken, fails with `already_exists` and returns that record as `existing`, so the client can update it. Pass `if_exists: "update"` to update it in the same call. Updates never drop labels or field values you did not name. Deleting, merging and blocking contacts stay in the app (or the API bridge, with the same permissions).
 
-### Forward a message and approve a send
+### Forward a message
 
-With `collab:draft`, call `get_collab_conversation` to choose a message. For example, call
-`draft_collab_forward` with `{"conversation":"<conversation id>","message_id":"<message id>","to":["review@example.invalid"],"body":"Please review."}`.
-The introduction and recipients are optional. The draft includes the original message and its files.
-Open the new conversation in Mail or find it in Drafts. Review the content and files in the composer.
-You can still send it yourself.
+With `collab:draft`, read the conversation with `get_collab_conversation` to choose a message, then call `draft_collab_forward`:
 
-To let a client submit a reviewed draft, follow these steps.
+```json
+{
+  "conversation": "<conversation id>",
+  "message_id": "<message id>",
+  "to": ["review@example.com"],
+  "body": "Please review."
+}
+```
 
-1. In Settings → API keys, choose Send approved drafts (`collab:send`) and select the sending accounts.
-   This permission is off in every preset. It has its own account list and gives no permission to read or edit mail.
-2. As the key creator, open a draft saved through OpenDesk, add recipients and wait for it to save.
-   Choose the shield beside Send. Check the sender, To, Cc, Bcc, subject, body and files.
-   Approve the named key for one send within 15 minutes. Saving again cancels approval.
-3. Call `send_collab_draft` with only the `draft_id` and `draft_version` returned by the draft tool.
-   After edits, read the new version with `get_collab_conversation` using a key with read access.
-   The server checks the approval, the key creator’s current access and the exact saved message.
-   A successful call returns `message_id`.
+The recipients and your introduction are optional. The draft holds the original message with its files, in a new conversation under Drafts. Nothing is sent.
 
-A send attempt uses up the approval even if the provider times out. Check Sent and the provider
-before making a fresh draft or saving and approving another version. Never retry an uncertain delivery.
-The provider’s direct message size limits apply. For large Microsoft drafts, use Send in Mail.
+### Send a draft
+
+With `collab:send`, your AI app can send a draft for you. It always asks you first: your app shows the sender, every recipient, the subject, the files, the links and the text, and the email goes out only when you say yes. You don't have to open opendesk.
+
+1. In **Settings → API keys**, choose **Send mail, asking you first** and select the accounts the key may send from. No preset includes it, and it gives no permission to read or write mail, so most keys also need `collab:draft`.
+2. Ask your AI app to send the draft. It calls `send_collab_draft` with the `draft_id` and `draft_version` from the draft tool.
+3. Check the email your app shows you, and accept or decline.
+
+The answer counts for the version you saw, for 15 minutes. If the draft changes, you are asked again.
+
+Asking works in apps that support MCP elicitation on protocol version 2026-07-28. In any other app the tool sends nothing and returns a link to the draft in Mail, where you press **Send**.
+
+Your AI app is what shows the question and passes on your answer, so give `collab:send` only to an app you trust, and don't let it accept questions by itself.
+
+If the mail provider doesn't confirm a send, the tool returns `outcome: "unknown"`. The email may have gone out, so check Sent before you save a new version. The provider's size limits apply: send large Microsoft drafts from Mail.
 
 ### Organize OpenDesk Mail
 

@@ -1203,9 +1203,6 @@ export const api = {
     messageSourceFile: (id: string) => download(`/v1/collab/messages/${id}/source.eml`),
     /** Drafts, kept at the provider (contracts/collab.md "Drafts"). */
     drafts: {
-      sendKeys: (id: string) => http.get<Pick<T.ApiKey, "id" | "name" | "prefix">[]>(`/v1/collab/drafts/${id}/send-keys`),
-      approveSend: (id: string, version: string, key: string) =>
-        http.post<void>(`/v1/collab/drafts/${id}/approve-send`, { draft_version: version, api_key_id: key }),
       create: (b: CollabSendBody, opts?: OutboxOptions) => http.create<T.MailMessage>("/v1/collab/drafts", b, opts),
       /** Saves again under the same id; 404 when it is no longer a draft. */
       update: (id: string, b: CollabDraftBody, version?: string, opts?: OutboxOptions) => http.put<T.MailMessage>(`/v1/collab/drafts/${id}`, b, { ...opts, query: { draft_version: version } }),

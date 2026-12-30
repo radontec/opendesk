@@ -809,7 +809,7 @@ no severity to filter on, set or create with.
 | `upload_collab_attachment` | `collab:draft` (API keys only) | uploads a file by HTTPS `url` (through the same guard as `upload_attachment`, up to 25 MB) or `content_base64` (up to 6 MB) with `filename`; returns an `attachment_id` for `draft_collab_reply` with the same key |
 | `draft_collab_reply` | `collab:draft` (API keys only) | saves a reply (or reply-all) draft to `message_id` or the latest incoming message (latest sent in an outgoing-only conversation); the `body` is the reply in markdown, with the original's text quoted below it unless `include_quote: false`; an edit via `draft_id` keeps the original reply target and its quote. Optional `attachment_ids` add files uploaded by the same key; revising keeps existing attachments, and the result names the draft's files. The draft is labelled "AI draft by" the key's name and never sends (contracts/collab.md "AI drafts"). With the `claim_token` of a claim it reports back on it (refused once the claim has expired or passed on) and ends it. An optional `note` (markdown) is saved beside the draft as an AI note |
 | `draft_collab_forward` | `collab:draft` (API keys only) | forwards the selected `message_id` in `conversation` with its original files into a separate draft. Optional `body` (Markdown), `to` and `cc`. Both draft tools return `draft_id` and `draft_version` |
-| `send_collab_draft` | `collab:send` (API keys only) | one submission of `draft_id` and `draft_version` approved by the key creator in Mail. Returns only `message_id`. No recipient, content, file or consent arguments |
+| `send_collab_draft` | `collab:send` (API keys only) | asks the person (below), then sends one saved draft (`draft_id`, `draft_version`) once. Returns `{sent, outcome, message_id?, open_url?, note}` with `outcome` `sent`, `declined`, `dismissed`, `ask_in_mail` or `unknown` (contracts/collab.md "Sending from an AI client"). It takes no recipient, text, file or consent |
 | `claim_collab_conversation` | `collab:draft` (API keys only) | claims the conversation that has waited longest in Needs action with no draft, optionally only in `categories` (inbox category keys, at most 8; mail still waiting to be sorted is held back), for `minutes` (1..15, 5), and returns it like `get_collab_conversation` with its `claim_token`; `claimed: false` when nothing waits (contracts/collab.md "AI queue") |
 | `release_collab_conversation` | `collab:draft` (API keys only) | gives a claimed conversation back; `skip` (with a short `reason`) keeps it from the key until new mail arrives |
 | `add_collab_note` | `collab:draft` (API keys only) | an internal comment (`note` markdown, ≤4000) shown as an AI note under the key's name, never sent, mentioning no one (contracts/collab.md "AI notes") |
@@ -846,6 +846,15 @@ issued. The server checks `Origin` (browser requests must come from
 `CORS_ORIGINS`), is rate limited like the API (per key or per grant), and answers `401` with
 `WWW-Authenticate: Bearer realm="opendesk", resource_metadata="{API_URL}/.well-known/oauth-protected-resource/mcp"`
 (plus `error="invalid_token"` when a credential was sent) without a valid one.
+
+### Asking the person
+
+A tool that must not act on the model's word alone asks the person in their own AI client (MCP
+elicitation, form mode). The first call answers with the question and a signed state; the client
+shows it in its own window and calls the tool again with the answer and that state
+(`internal/core/mcpserver/ask.go`). Nothing is kept on the server in between, so any instance takes
+the second call. It needs protocol version 2026-07-28 and the client's `elicitation` capability;
+a tool tells other clients what the person can do instead and does not act.
 
 ### OAuth (connectors without an API key)
 

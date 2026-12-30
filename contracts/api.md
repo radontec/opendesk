@@ -49,7 +49,7 @@ it exists, and this file is the contract the parts are built against.
   (mailboxes, members, api keys, webhooks, automations, sla, business hours, assignment, triage, widget settings, labels, label groups, custom fields, workspace images) need `admin`.
 - API key scopes: `tickets:read`, `tickets:write`, `tickets:notes`, `contacts:read`, `contacts:write`,
   `kb:read`, `kb:write`, `changelog:read`, `changelog:write`, `wiki:read`, `wiki:write`, `settings:read`, `settings:write`, `members:write`, `realtime`,
-  `collab:notes`, `collab:organize`, `collab:draft`, `collab:send`. The latter requires a separate nonempty `send_account_ids` list for create and PATCH, with the same creator, visibility and sign-in checks as organization. Removing a sending account invalidates its approvals. A key
+  `collab:notes`, `collab:organize`, `collab:draft`, `collab:send`. The latter requires a separate nonempty `send_account_ids` list for create and PATCH, with the same creator, visibility and sign-in checks as organization. Removing a sending account stops it at once. A key
   with `collab:draft` acts in Collab as the member who created it, while they are a member
   (contracts/collab.md "AI drafts"). The scopes `collab:organize` and `collab:notes` require
   selected `mail_account_ids` and current access by their creator (contracts/collab.md "Automation notes").

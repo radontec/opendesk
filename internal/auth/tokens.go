@@ -24,6 +24,9 @@ const (
 	// PurposeAssistantApproval approves one proposed assistant action (jti), for the
 	// user (sub) and session (sid) it was proposed to; the action runs at most once.
 	PurposeAssistantApproval = "assistant_approval"
+	// PurposeMailSend carries one draft version from the question a person answers in their AI
+	// client to its send: sub the API key, jti the draft (contracts/collab.md).
+	PurposeMailSend = "mail_send"
 	// PurposeMCPAccess is an OAuth access token for the MCP server: aud is the MCP
 	// resource URL, gid the grant it was issued under, scope the granted scopes.
 	PurposeMCPAccess = "mcp_access"
@@ -45,6 +48,8 @@ const (
 	OAuthStateTTL = 10 * time.Minute
 	PasskeyTTL    = 5 * time.Minute
 	MCPAccessTTL  = time.Hour
+	// MailSendTTL is how long a person has to answer whether a mail may be sent.
+	MailSendTTL = 15 * time.Minute
 	// UnsubscribeTTL keeps an email's unsubscribe link working for a while after it arrives.
 	UnsubscribeTTL = 90 * 24 * time.Hour
 	// AdminTTL is an admin panel access token's lifetime.

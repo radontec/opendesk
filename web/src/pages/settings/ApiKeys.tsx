@@ -44,7 +44,7 @@ const scopeGroups: { resource: string; label: string; scopes: { id: string; labe
   { resource: "members", label: "Members", scopes: [{ id: "members:write", label: "Manage" }] },
   { resource: "realtime", label: "Realtime", scopes: [{ id: "realtime", label: "Subscribe" }] },
   // Acts as the key's creator in Collab: reads the mail they see and saves reply drafts, never sends.
-  { resource: "collab", label: "Collab (as you)", scopes: [{ id: "collab:draft", label: "Draft replies and forwards" }, { id: "collab:send", label: "Send approved drafts" }, { id: "collab:organize", label: "Organize mail" }, { id: "collab:notes", label: "Add notes" }] },
+  { resource: "collab", label: "Collab (as you)", scopes: [{ id: "collab:draft", label: "Draft replies and forwards" }, { id: "collab:send", label: "Send mail, asking you first" }, { id: "collab:organize", label: "Organize mail" }, { id: "collab:notes", label: "Add notes" }] },
 ];
 // Mail scopes, note-only access and managing members are chosen explicitly: no preset includes them.
 const sendScope = "collab:send";

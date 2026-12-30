@@ -166,8 +166,8 @@
     },
     "notes": "Añadir notas",
     "draft": "Redactar respuestas y reenvíos",
-    "send": "Enviar borradores aprobados",
-    "sendHint": "Elige las cuentas de envío. Aprueba cada borrador guardado por separado en Mail.",
+    "send": "Enviar correos con tu permiso",
+    "sendHint": "Elige las cuentas de envío. Tu aplicación de IA te muestra cada correo y solo lo envía cuando dices que sí.",
     "organize": {
       "label": "Organizar correo",
       "accounts": "Cuentas de correo",
@@ -204,7 +204,7 @@
         "read": "solo lectura",
         "subscribe": "eventos en vivo (suscribir)",
         "draft": "borradores de respuestas como tú",
-        "send": "Enviar borradores aprobados",
+        "send": "envía correos con tu permiso",
         "organize": "organiza el correo",
         "notes": "añade notas internas",
         "draftOrganize": "redacta borradores y organiza el correo"

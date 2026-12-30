@@ -110,6 +110,11 @@ func (t headers) RoundTrip(r *http.Request) (*http.Response, error) {
 
 // connect opens an SDK client session against /mcp with key (and Origin, when set).
 func (e *env) connect(key, origin string) (*mcp.ClientSession, error) {
+	return e.connectWith(key, origin, nil)
+}
+
+// connectWith is connect for a client with options, such as one that asks the person.
+func (e *env) connectWith(key, origin string, opts *mcp.ClientOptions) (*mcp.ClientSession, error) {
 	h := map[string]string{}
 	if key != "" {
 		h["Authorization"] = "Bearer " + key
@@ -119,7 +124,7 @@ func (e *env) connect(key, origin string) (*mcp.ClientSession, error) {
 	}
 	tr := &mcp.StreamableClientTransport{Endpoint: e.Srv.URL + Path, MaxRetries: -1,
 		HTTPClient: &http.Client{Transport: headers{h: h, next: http.DefaultTransport}}}
-	c := mcp.NewClient(&mcp.Implementation{Name: "opendesk-test", Version: "1"}, nil)
+	c := mcp.NewClient(&mcp.Implementation{Name: "opendesk-test", Version: "1"}, opts)
 	return c.Connect(e.Ctx, tr, nil)
 }
 

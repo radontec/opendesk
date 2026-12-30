@@ -51,7 +51,8 @@ const (
 	ScopeCollabDraft = "collab:draft"
 	// ScopeCollabOrganize lets a key archive and move conversations on its selected mail accounts.
 	ScopeCollabOrganize = "collab:organize"
-	// ScopeCollabSend permits a single human-approved draft revision on a selected account.
+	// ScopeCollabSend lets a key send saved drafts from its selected mail accounts, each one
+	// after the person said yes in their AI client (contracts/collab.md "Sending from an AI client").
 	ScopeCollabSend = "collab:send"
 	// ScopeCollabNotes lets a key post internal notes on selected accounts.
 	ScopeCollabNotes = "collab:notes"
